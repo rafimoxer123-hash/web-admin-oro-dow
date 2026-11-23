@@ -1,0 +1,21 @@
+{
+  "jumlah_uji": 44,
+  "sesuai_panduan": 36,
+  "di_luar_panduan": 8,
+  "bm25_saja": {
+    "top1": 26,
+    "top3": 32,
+    "ditolakSalah": 0,
+    "luarDitolak": 6
+  },
+  "bm25_ml": {
+    "top1": 26,
+    "top3": 33,
+    "ditolakSalah": 0,
+    "luarDitolak": 6
+  },
+  "ml_saja": {
+    "top1": 27,
+    "luar_dikenali": 6
+  }
+}

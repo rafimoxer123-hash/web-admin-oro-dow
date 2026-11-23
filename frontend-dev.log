@@ -1,0 +1,53 @@
+
+> frontend@0.1.0 dev
+> next dev
+
+▲ Next.js 16.4.6 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.56.1:3000
+✓ Ready in 1516ms
+⚠ Warning: Next.js ignored package-lock.json in C:\Users\User\OneDrive\Dokumen\Projek - Projek\Pasar Oro Oro Dowo because it is outside the current Git repository (C:\Users\User\OneDrive\Dokumen\Projek - Projek\Pasar Oro Oro Dowo\web-admin-pasar-oro-oro-dowo\frontend).
+ To use this directory, set `turbopack.root` in your Next.js config.
+
+✓ Running next.config.ts took 181ms
+- Cache Components enabled
+- Partial Prefetching enabled
+
+  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (0.5s elapsed so far; last modified: "\\\\?\\C:\\Users\\User\\OneDrive\\Dokumen\\Projek - Projek\\Pasar Oro Oro Dowo\\web-admin-pasar-oro-oro-dowo\\frontend\\node_modules\\next\\dist\\shared\\lib\\turbopack").
+○ Compiling /login ...
+ GET /login 200 in 390ms (next.js: 154ms, proxy.ts: 5ms, application-code: 232ms)
+ GET /login 200 in 88ms (next.js: 9ms, proxy.ts: 13ms, application-code: 66ms)
+ POST /api/auth/login 200 in 255ms (next.js: 41ms, application-code: 214ms)
+ GET / 200 in 1108ms (next.js: 810ms, proxy.ts: 11ms, application-code: 287ms)
+ GET /pesanan 200 in 919ms (next.js: 647ms, proxy.ts: 14ms, application-code: 257ms)
+ GET /menu 200 in 753ms (next.js: 598ms, proxy.ts: 9ms, application-code: 145ms)
+ GET /laporan 200 in 608ms (next.js: 442ms, proxy.ts: 4ms, application-code: 162ms)
+ GET /profil 200 in 534ms (next.js: 446ms, proxy.ts: 6ms, application-code: 82ms)
+ GET /bantuan 200 in 483ms (next.js: 395ms, proxy.ts: 4ms, application-code: 84ms)
+ GET /notifikasi 200 in 489ms (next.js: 387ms, proxy.ts: 4ms, application-code: 98ms)
+Error: Route "/notifikasi": Next.js encountered uncached data during prerendering or a navigation.
+
+`fetch(...)` or `connection()` accessed outside of `<Suspense>` prevents the route from being prerendered or the navigation from being instant, leading to a slower user experience.
+
+Ways to fix this:
+  - [stream] Provide a placeholder with `<Suspense fallback={...}>` around the data access
+  - [cache] Cache the data access with `"use cache"` (does not apply to `connection()`)
+  - [block] Set `export const instant = false` to allow a blocking route
+
+Learn more: https://nextjs.org/docs/messages/blocking-prerender-dynamic
+    at request (src\services\api.ts:16:21)
+    at authRequest (src\services\serverApi.ts:12:25)
+    at Object.getAll (src\services\orderService.ts:9:17)
+    at Object.getAll (src\services\notificationService.ts:15:22)
+    at NotifikasiPage (src\app\(dashboard)\notifikasi\page.tsx:7:22)
+  14 | /** Pembungkus fetch: JSON in/out dan melempar ApiError jika respons bukan 2xx. */
+  15 | export async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
+> 16 |   const res = await fetch(url, {
+     |                     ^
+  17 |     ...init,
+  18 |     headers: { "Content-Type": "application/json", ...init.headers },
+  19 |   });
+ GET /super 200 in 1018ms (next.js: 657ms, proxy.ts: 7ms, application-code: 354ms)
+ GET /super 200 in 1114ms (next.js: 25ms, proxy.ts: 10ms, application-code: 1079ms)
+ GET /super 200 in 807ms (next.js: 123ms, proxy.ts: 22ms, application-code: 661ms)
+ GET /super 200 in 728ms (next.js: 247ms, proxy.ts: 19ms, application-code: 463ms)

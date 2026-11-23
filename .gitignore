@@ -1,0 +1,1 @@
+(echo *.log & echo __pycache__/ & echo .claude/ & echo .env) > .gitignore

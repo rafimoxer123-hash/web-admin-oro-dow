@@ -1,0 +1,217 @@
+teks,label,kelas
+bagaimana cara memperbarui lokasi lapak saya,1,Lokasi lapak
+cara ubah lokasi lapak,1,Lokasi lapak
+"saya pindah blok, gimana mengganti lokasi toko",1,Lokasi lapak
+ganti alamat lapak di profil,1,Lokasi lapak
+di mana mengubah blok lapak,1,Lokasi lapak
+"lokasi warung saya salah, cara memperbaikinya",1,Lokasi lapak
+edit lokasi lapak,1,Lokasi lapak
+"nomor blok lapak berubah, bagaimana memperbarui",1,Lokasi lapak
+gimana cara pindah lokasi toko di sistem,1,Lokasi lapak
+mengubah posisi lapak di pasar,1,Lokasi lapak
+lokasi lapak saya bisa diganti tidak,1,Lokasi lapak
+update letak warung,1,Lokasi lapak
+pindah lapak ke blok lain harus lapor ke mana,1,Lokasi lapak
+cara mengedit lokasi di profil toko,1,Lokasi lapak
+"lapak saya pindah tempat, data lokasinya bagaimana",1,Lokasi lapak
+ubah blok dan nomor lapak,1,Lokasi lapak
+di mana saya bisa melihat jadwal perawatan pasar,2,Perawatan pasar
+kapan pasar dibersihkan,2,Perawatan pasar
+jadwal pembersihan pasar,2,Perawatan pasar
+kapan ada perawatan atau perbaikan pasar,2,Perawatan pasar
+apakah pasar ada jadwal libur untuk perawatan,2,Perawatan pasar
+jadwal kebersihan area pasar,2,Perawatan pasar
+kapan listrik atau air dimatikan untuk perawatan,2,Perawatan pasar
+info perawatan fasilitas pasar bulan ini,2,Perawatan pasar
+jadwal servis pasar,2,Perawatan pasar
+ada pemeliharaan pasar kapan,2,Perawatan pasar
+hari apa pasar ditutup untuk perawatan,2,Perawatan pasar
+cek jadwal maintenance pasar,2,Perawatan pasar
+kapan pasar disemprot atau dibersihkan,2,Perawatan pasar
+pengumuman perawatan pasar di mana,2,Perawatan pasar
+jadwal pengerjaan perbaikan atap pasar,2,Perawatan pasar
+kapan petugas kebersihan datang,2,Perawatan pasar
+bagaimana melaporkan fasilitas yang perlu diperbaiki,3,Fasilitas pasar
+cara lapor fasilitas rusak,3,Fasilitas pasar
+"lampu di blok saya mati, lapor ke mana",3,Fasilitas pasar
+keran air bocor mau melapor,3,Fasilitas pasar
+"atap bocor di lapak saya, hubungi siapa",3,Fasilitas pasar
+toilet pasar rusak bagaimana melaporkan,3,Fasilitas pasar
+"ada kerusakan di pasar, caranya lapor",3,Fasilitas pasar
+lapor kerusakan fasilitas umum pasar,3,Fasilitas pasar
+jalan berlubang di pasar bagaimana mengadukan,3,Fasilitas pasar
+saya mau mengajukan perbaikan fasilitas,3,Fasilitas pasar
+kontak pengelola untuk kerusakan fasilitas,3,Fasilitas pasar
+bagaimana menyampaikan keluhan fasilitas pasar,3,Fasilitas pasar
+colokan listrik rusak harus lapor ke mana,3,Fasilitas pasar
+"tempat sampah penuh atau rusak, mengadu ke mana",3,Fasilitas pasar
+foto kerusakan dikirim ke mana,3,Fasilitas pasar
+prosedur laporan fasilitas pasar rusak,3,Fasilitas pasar
+kenapa akun saya belum bisa masuk setelah mendaftar,4,Akun belum bisa masuk
+akun saya tidak bisa login,4,Akun belum bisa masuk
+sudah daftar tapi belum bisa masuk,4,Akun belum bisa masuk
+status akun masih menunggu verifikasi,4,Akun belum bisa masuk
+kapan akun saya diaktifkan,4,Akun belum bisa masuk
+login gagal padahal baru daftar,4,Akun belum bisa masuk
+akun pedagang saya belum aktif,4,Akun belum bisa masuk
+berapa lama verifikasi akun pedagang,4,Akun belum bisa masuk
+kenapa muncul akun menunggu verifikasi,4,Akun belum bisa masuk
+saya tidak bisa masuk ke web admin,4,Akun belum bisa masuk
+pendaftaran sudah dikirim tapi tidak bisa login,4,Akun belum bisa masuk
+hubungi siapa supaya akun segera diaktifkan,4,Akun belum bisa masuk
+masuk ditolak setelah registrasi,4,Akun belum bisa masuk
+akun belum disetujui pengelola,4,Akun belum bisa masuk
+email dan sandi benar tapi tidak bisa masuk,4,Akun belum bisa masuk
+kenapa akun saya belum bisa masuk setelah daftar,4,Akun belum bisa masuk
+bagaimana syarat kata sandi yang valid,5,Syarat kata sandi
+kata sandi minimal berapa karakter,5,Syarat kata sandi
+aturan password,5,Syarat kata sandi
+kenapa password saya ditolak,5,Syarat kata sandi
+kata sandi harus ada angka dan simbol,5,Syarat kata sandi
+ketentuan membuat kata sandi,5,Syarat kata sandi
+password harus mengandung apa saja,5,Syarat kata sandi
+karakter khusus apa yang boleh untuk sandi,5,Syarat kata sandi
+syarat password pendaftaran,5,Syarat kata sandi
+sandi saya dibilang lemah,5,Syarat kata sandi
+panjang minimal password,5,Syarat kata sandi
+format kata sandi yang benar,5,Syarat kata sandi
+apakah sandi harus pakai huruf besar,5,Syarat kata sandi
+buat kata sandi yang aman bagaimana ketentuannya,5,Syarat kata sandi
+sandi harus 8 karakter,5,Syarat kata sandi
+password tidak diterima saat daftar,5,Syarat kata sandi
+bagaimana cara memproses pesanan masuk,6,Memproses pesanan
+cara menerima pesanan,6,Memproses pesanan
+gimana menolak pesanan,6,Memproses pesanan
+pesanan baru masuk harus diapakan,6,Memproses pesanan
+cara terima dan tolak pesanan,6,Memproses pesanan
+bagaimana menandai pesanan selesai,6,Memproses pesanan
+langkah mengolah pesanan pembeli,6,Memproses pesanan
+pesanan diproses bagaimana,6,Memproses pesanan
+tombol terima pesanan di mana,6,Memproses pesanan
+"ada order masuk, gimana menanganinya",6,Memproses pesanan
+ubah status pesanan jadi diproses,6,Memproses pesanan
+cara menyelesaikan pesanan,6,Memproses pesanan
+"notifikasi pesanan baru, lalu apa",6,Memproses pesanan
+batalkan pesanan pembeli bagaimana,6,Memproses pesanan
+proses order dari aplikasi pembeli,6,Memproses pesanan
+cara mengubah status pesanan,6,Memproses pesanan
+bagaimana melihat pesanan pada tanggal tertentu,7,Pesanan per tanggal
+cara melihat pesanan kemarin,7,Pesanan per tanggal
+filter pesanan berdasarkan tanggal,7,Pesanan per tanggal
+riwayat pesanan bulan lalu di mana,7,Pesanan per tanggal
+mencari pesanan pada hari tertentu,7,Pesanan per tanggal
+lihat pesanan minggu lalu,7,Pesanan per tanggal
+pesanan tanggal 10 bisa dilihat di mana,7,Pesanan per tanggal
+pilih tanggal untuk daftar pesanan,7,Pesanan per tanggal
+cara melihat semua pesanan sebelumnya,7,Pesanan per tanggal
+tampilkan pesanan per tanggal,7,Pesanan per tanggal
+rekap pesanan harian di mana,7,Pesanan per tanggal
+saya ingin cek pesanan lama,7,Pesanan per tanggal
+filter tanggal di halaman pesanan,7,Pesanan per tanggal
+pesanan hari ini dan kemarin gimana melihatnya,7,Pesanan per tanggal
+daftar pesanan berdasarkan rentang tanggal,7,Pesanan per tanggal
+cara melihat pesanan tanggal tertentu,7,Pesanan per tanggal
+bagaimana menambah produk baru ke etalase,8,Menambah produk
+cara tambah menu baru,8,Menambah produk
+gimana nambah produk,8,Menambah produk
+upload produk baru,8,Menambah produk
+menambahkan dagangan ke menu,8,Menambah produk
+cara menambahkan foto produk,8,Menambah produk
+input produk baru beserta harga dan stok,8,Menambah produk
+bagaimana mengisi nama dan harga produk baru,8,Menambah produk
+tombol tambah produk di mana,8,Menambah produk
+saya mau jual barang baru bagaimana memasukkannya,8,Menambah produk
+cara mengedit produk atau foto produk,8,Menambah produk
+membuat menu baru di warung,8,Menambah produk
+tambah item makanan ke daftar menu,8,Menambah produk
+kelola menu produk bagaimana,8,Menambah produk
+ubah harga dan stok produk,8,Menambah produk
+bagaimana cara menambah produk baru,8,Menambah produk
+bagaimana menyembunyikan produk yang sedang habis,9,Menyembunyikan produk
+cara menonaktifkan produk,9,Menyembunyikan produk
+produk kosong supaya tidak tampil ke pembeli,9,Menyembunyikan produk
+sembunyikan menu yang stoknya habis,9,Menyembunyikan produk
+gimana menutup produk sementara,9,Menyembunyikan produk
+matikan produk yang habis,9,Menyembunyikan produk
+cara nonaktifkan menu,9,Menyembunyikan produk
+saklar aktif produk di mana,9,Menyembunyikan produk
+supaya pembeli tidak memesan produk habis,9,Menyembunyikan produk
+produk habis stok bagaimana menghilangkannya dari etalase,9,Menyembunyikan produk
+tampilkan lagi produk setelah stok ada,9,Menyembunyikan produk
+nonaktifkan dagangan yang kosong,9,Menyembunyikan produk
+sembunyikan sementara barang dagangan,9,Menyembunyikan produk
+tombol aktif nonaktif produk,9,Menyembunyikan produk
+"stok nol produk masih muncul, cara menyembunyikan",9,Menyembunyikan produk
+bagaimana menghentikan penjualan menu tertentu sementara,9,Menyembunyikan produk
+bagaimana pendapatan di laporan keuangan dihitung,10,Perhitungan pendapatan
+pendapatan dihitung dari apa,10,Perhitungan pendapatan
+cara menghitung laba di laporan,10,Perhitungan pendapatan
+kenapa pendapatan saya nol,10,Perhitungan pendapatan
+laporan keuangan hanya menghitung pesanan selesai,10,Perhitungan pendapatan
+apakah pesanan baru masuk pendapatan,10,Perhitungan pendapatan
+rumus laba bersih di laporan,10,Perhitungan pendapatan
+bagaimana margin dihitung,10,Perhitungan pendapatan
+pendapatan bulan ini diambil dari mana,10,Perhitungan pendapatan
+pengeluaran dan laba dihitung bagaimana,10,Perhitungan pendapatan
+apa arti pendapatan di ringkasan,10,Perhitungan pendapatan
+kenapa total pendapatan tidak sama dengan jumlah pesanan,10,Perhitungan pendapatan
+laporan keuangan dihitung otomatis atau manual,10,Perhitungan pendapatan
+cara membaca laporan keuangan,10,Perhitungan pendapatan
+apakah pesanan dibatalkan dihitung sebagai pendapatan,10,Perhitungan pendapatan
+penjelasan angka di laporan keuangan,10,Perhitungan pendapatan
+metode pembayaran apa saja yang didukung,11,Metode pembayaran
+bisa bayar pakai qris,11,Metode pembayaran
+apakah ada pembayaran cod,11,Metode pembayaran
+pembeli bisa bayar lewat gopay,11,Metode pembayaran
+virtual account bank apa saja yang tersedia,11,Metode pembayaran
+cara pembeli membayar pesanan,11,Metode pembayaran
+ada bca va,11,Metode pembayaran
+pembayaran tunai di tempat bisa,11,Metode pembayaran
+opsi bayar yang tersedia,11,Metode pembayaran
+apakah bisa transfer bank,11,Metode pembayaran
+dukung pembayaran digital apa,11,Metode pembayaran
+bayar dengan dompet digital bisa,11,Metode pembayaran
+apakah mandiri va bisa dipakai,11,Metode pembayaran
+metode bayar apa yang diterima pasar,11,Metode pembayaran
+pembeli bayar apakah langsung ke saya,11,Metode pembayaran
+jenis pembayaran di aplikasi,11,Metode pembayaran
+apa tips agar gorengan tetap renyah,0,Di luar panduan
+tips menarik pelanggan untuk warung rawon,0,Di luar panduan
+ibukota jepang apa,0,Di luar panduan
+berapa harga bitcoin hari ini,0,Di luar panduan
+resep soto ayam enak,0,Di luar panduan
+cuaca malang hari ini,0,Di luar panduan
+siapa presiden indonesia,0,Di luar panduan
+cara membuat nasi pecel lebih laku,0,Di luar panduan
+bagaimana cara menggaet pelanggan,0,Di luar panduan
+apa itu inflasi,0,Di luar panduan
+rekomendasi film terbaru,0,Di luar panduan
+cara memasak rawon,0,Di luar panduan
+tolong buatkan puisi tentang pasar,0,Di luar panduan
+cara menghitung zakat dagang,0,Di luar panduan
+apa kabar,0,Di luar panduan
+terjemahkan kalimat ini ke bahasa inggris,0,Di luar panduan
+bagaimana cara promosi di instagram,0,Di luar panduan
+berapa kurs dolar hari ini,0,Di luar panduan
+tips menyimpan sayur supaya awet,0,Di luar panduan
+cara membuat kopi enak,0,Di luar panduan
+siapa penemu lampu,0,Di luar panduan
+apa itu machine learning,0,Di luar panduan
+cara belajar bahasa inggris,0,Di luar panduan
+ide nama warung makan,0,Di luar panduan
+resep es teh manis,0,Di luar panduan
+bagaimana cara investasi saham,0,Di luar panduan
+cara mengatasi pelanggan yang komplain,0,Di luar panduan
+strategi harga untuk menarik pembeli,0,Di luar panduan
+olahraga apa yang baik untuk kesehatan,0,Di luar panduan
+jam berapa matahari terbit,0,Di luar panduan
+cara membuat kemasan makanan menarik,0,Di luar panduan
+tips menghitung modal usaha kecil,0,Di luar panduan
+sejarah pasar oro oro dowo,0,Di luar panduan
+apa makanan khas malang,0,Di luar panduan
+bagaimana cara mengurus izin usaha,0,Di luar panduan
+halo,0,Di luar panduan
+terima kasih,0,Di luar panduan
+siapa kamu,0,Di luar panduan
+cara menggoreng tempe agar tidak lembek,0,Di luar panduan
+bagaimana membuat konten tiktok jualan,0,Di luar panduan
