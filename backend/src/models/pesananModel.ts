@@ -1,7 +1,10 @@
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
+import type { PoolConnection } from "mysql2/promise";
+import { batasBayarMenit, METODE_GOPAY_LAMA } from "../config";
 import pool from "../db";
+import { bisaDibatalkanPembeli, bisaDiprosesToko, keDtoPembayaranPembeli, keDtoPembayaranToko, type PembayaranDto } from "../services/pembayaranStatus";
 import type { PesananDto, PesananItemRow, PesananRow, StatusPesanan } from "../types";
-import { PembayaranModel, type PembayaranDto } from "./pembayaranModel";
+import { PembayaranModel, type PembayaranRow } from "./pembayaranModel";
 
 export interface OpsiPesanan {
   kode?: string;
@@ -58,6 +61,8 @@ export interface PesananPembeliDto {
   dibuatPada: string;
   items: { nama: string; qty: number; harga: number }[];
   pembayaran: PembayaranDto | null;
+  /** Pembeli boleh membatalkan: status Baru dan belum dibayar */
+  bisaDibatalkan: boolean;
 }
 
 interface ProdukKunci extends RowDataPacket {
@@ -87,26 +92,44 @@ interface PesananPembeliRow extends RowDataPacket {
 }
 
 const isDuplikat = (e: unknown) => (e as { code?: string }).code === "ER_DUP_ENTRY";
+const isDeadlock = (e: unknown) => (e as { code?: string }).code === "ER_LOCK_DEADLOCK";
 
-function keDtoPesanan(rows: PesananRow[], items: PesananItemRow[]): PesananDto[] {
-  return rows.map((r) => ({
-    kode: r.kode,
-    pembeli: r.pembeli,
-    metode: r.metode,
-    lunas: Boolean(r.lunas),
-    status: r.status,
-    total: r.total,
-    alamat: r.alamat,
-    alamatLat: r.alamat_lat === null ? null : Number(r.alamat_lat),
-    alamatLng: r.alamat_lng === null ? null : Number(r.alamat_lng),
-    catatan: r.catatan,
-    dibuatPada: r.dibuat_pada.toISOString(),
-    items: items.filter((i) => i.pesanan_id === r.id).map((i) => ({ nama: i.nama, qty: i.qty, harga: i.harga })),
-  }));
+function keDtoPesanan(rows: PesananRow[], items: PesananItemRow[], bayar: Map<number, PembayaranRow>): PesananDto[] {
+  return rows.map((r) => {
+    const b = bayar.get(r.id);
+    return {
+      kode: r.kode,
+      pembeli: r.pembeli,
+      metode: r.metode,
+      lunas: Boolean(r.lunas),
+      status: r.status,
+      total: r.total,
+      alamat: r.alamat,
+      alamatLat: r.alamat_lat === null ? null : Number(r.alamat_lat),
+      alamatLng: r.alamat_lng === null ? null : Number(r.alamat_lng),
+      catatan: r.catatan,
+      dibuatPada: r.dibuat_pada.toISOString(),
+      items: items.filter((i) => i.pesanan_id === r.id).map((i) => ({ nama: i.nama, qty: i.qty, harga: i.harga })),
+      ongkir: r.ongkir,
+      totalBayar: r.total + r.ongkir,
+      bisaDiproses: bisaDiprosesToko(r.metode, r.lunas, b?.status),
+      pembayaran: b ? keDtoPembayaranToko(b, r.status) : null,
+    };
+  });
 }
 
 /** Model tabel `pesanan` dan `pesanan_item`. Hanya berisi akses database. */
 export const PesananModel = {
+  async idMilikPembeli(kode: string, pembeliId: number): Promise<number | null> {
+    const [rows] = await pool.query<RowDataPacket[]>("SELECT id FROM pesanan WHERE kode = ? AND pembeli_id = ?", [kode, pembeliId]);
+    return rows[0] ? Number(rows[0].id) : null;
+  },
+
+  async idMilikToko(kode: string, tokoId: number): Promise<number | null> {
+    const [rows] = await pool.query<RowDataPacket[]>("SELECT id FROM pesanan WHERE kode = ? AND toko_id = ?", [kode, tokoId]);
+    return rows[0] ? Number(rows[0].id) : null;
+  },
+
   /** Pesanan milik toko beserta item-itemnya, terbaru lebih dulu. */
   async cari(tokoId: number, opsi: OpsiPesanan = {}): Promise<PesananDto[]> {
     const where = ["toko_id = ?"];
@@ -120,7 +143,7 @@ export const PesananModel = {
       params.push(opsi.status);
     }
 
-    let sql = `SELECT id, kode, pembeli, metode, lunas, status, total, alamat, alamat_lat, alamat_lng, catatan, dibuat_pada FROM pesanan WHERE ${where.join(" AND ")} ORDER BY dibuat_pada DESC, id DESC`;
+    let sql = `SELECT id, kode, pembeli, metode, lunas, status, total, ongkir, alamat, alamat_lat, alamat_lng, catatan, dibuat_pada FROM pesanan WHERE ${where.join(" AND ")} ORDER BY dibuat_pada DESC, id DESC`;
     if (opsi.limit) {
       sql += " LIMIT ?";
       params.push(opsi.limit);
@@ -129,9 +152,10 @@ export const PesananModel = {
     const [rows] = await pool.query<PesananRow[]>(sql, params);
     if (rows.length === 0) return [];
 
-    const [items] = await pool.query<PesananItemRow[]>("SELECT pesanan_id, nama, qty, harga FROM pesanan_item WHERE pesanan_id IN (?) ORDER BY id", [rows.map((r) => r.id)]);
+    const ids = rows.map((r) => r.id);
+    const [items] = await pool.query<PesananItemRow[]>("SELECT pesanan_id, nama, qty, harga FROM pesanan_item WHERE pesanan_id IN (?) ORDER BY id", [ids]);
 
-    return keDtoPesanan(rows, items);
+    return keDtoPesanan(rows, items, await PembayaranModel.untukPesanan(ids));
   },
 
   async halaman(tokoId: number, opsi: OpsiHalamanPesanan): Promise<HalamanPesanan> {
@@ -145,7 +169,8 @@ export const PesananModel = {
       where.push("status = ?");
       params.push(opsi.status);
     }
-    if (opsi.kategoriBayar === "E-Wallet / Instant") where.push("metode IN ('QRIS', 'GoPay Auto-deduct')");
+    // "GoPay Auto-deduct" = nama lama GoPay yang masih tersimpan di pesanan lama
+    if (opsi.kategoriBayar === "E-Wallet / Instant") where.push(`metode IN ('QRIS', 'GoPay', '${METODE_GOPAY_LAMA}')`);
     if (opsi.kategoriBayar === "Transfer Bank (Virtual Account)") where.push("metode IN ('BCA VA', 'Mandiri VA', 'BRI VA')");
     if (opsi.kategoriBayar === "Tunai (COD)") where.push("metode = 'COD'");
     if (opsi.query) {
@@ -172,32 +197,46 @@ export const PesananModel = {
     const totalPages = Math.max(1, Math.ceil(total / opsi.limit));
     const page = Math.min(opsi.page, totalPages);
     const [halamanRows] = await pool.query<PesananRow[]>(
-      `SELECT id, kode, pembeli, metode, lunas, status, total, alamat, alamat_lat, alamat_lng, catatan, dibuat_pada
+      `SELECT id, kode, pembeli, metode, lunas, status, total, ongkir, alamat, alamat_lat, alamat_lng, catatan, dibuat_pada
          FROM pesanan WHERE ${kondisi} ORDER BY dibuat_pada DESC, id DESC LIMIT ? OFFSET ?`,
       [...params, opsi.limit, (page - 1) * opsi.limit],
     );
 
     let items: PesananItemRow[] = [];
+    const halamanIds = halamanRows.map((r) => r.id);
     if (halamanRows.length > 0) {
-      [items] = await pool.query<PesananItemRow[]>("SELECT pesanan_id, nama, qty, harga FROM pesanan_item WHERE pesanan_id IN (?) ORDER BY id", [halamanRows.map((r) => r.id)]);
+      [items] = await pool.query<PesananItemRow[]>("SELECT pesanan_id, nama, qty, harga FROM pesanan_item WHERE pesanan_id IN (?) ORDER BY id", [halamanIds]);
     }
+    const bayar = await PembayaranModel.untukPesanan(halamanIds);
 
     const jumlahStatus: Record<StatusPesanan, number> = { Baru: 0, Diproses: 0, Selesai: 0, Dibatalkan: 0 };
     for (const baris of counts[0]) jumlahStatus[baris.status as StatusPesanan] = Number(baris.jumlah);
 
     return {
-      data: keDtoPesanan(halamanRows, items),
+      data: keDtoPesanan(halamanRows, items, bayar),
       meta: { page, limit: opsi.limit, total, totalPages },
       counts: jumlahStatus,
       tanggalTersedia: tanggalTersedia[0].map((baris) => baris.tanggal as string),
     };
   },
 
-  async ubahStatus(kode: string, tokoId: number, status: StatusPesanan): Promise<void> {
-    if (status === "Dibatalkan") return batalkan(kode, tokoId);
-    await pool.query("UPDATE pesanan SET status = ? WHERE kode = ? AND toko_id = ?", [status, kode, tokoId]);
+  /**
+   * Memajukan status pesanan toko (Baru -> Diproses -> Selesai) secara bersyarat: hanya bila statusnya masih `dari` dan
+   * pesanan sudah boleh diproses (COD, atau lunas: pesanan.lunas = 1 dan tagihannya berhasil). Penolakan pesanan
+   * (Dibatalkan) lewat batalkanPesanan di services/pembayaran.ts.
+   * @returns false bila tidak ada yang diubah (status sudah berubah, atau pembayaran online belum lunas).
+   */
+  async ubahStatus(kode: string, tokoId: number, dari: StatusPesanan, ke: "Diproses" | "Selesai"): Promise<boolean> {
+    const [hasil] = await pool.query<ResultSetHeader>(
+      `UPDATE pesanan o SET o.status = ?
+        WHERE o.kode = ? AND o.toko_id = ? AND o.status = ?
+          AND (o.metode = 'COD' OR (o.lunas = 1 AND NOT EXISTS (SELECT 1 FROM pembayaran b WHERE b.pesanan_id = o.id AND b.status <> 'berhasil')))`,
+      [ke, kode, tokoId, dari],
+    );
+    if (hasil.affectedRows === 0) return false;
     // Pesanan COD dibayar tunai saat tiba: lunas ketika pedagang menandainya selesai
-    if (status === "Selesai") await PembayaranModel.lunasiCod(kode, tokoId);
+    if (ke === "Selesai") await PembayaranModel.lunasiCod(kode, tokoId);
+    return true;
   },
 
   /**
@@ -210,8 +249,9 @@ export const PesananModel = {
       try {
         return await buatSekali(d);
       } catch (error) {
-        // Dua pesanan bersamaan bisa menghasilkan kode sama; ulangi dengan kode berikutnya
-        if (isDuplikat(error) && percobaan < 3) continue;
+        // Dua pesanan bersamaan bisa menghasilkan kode sama; ulangi dengan kode berikutnya. Deadlock dengan pembatalan
+        // pesanan lain (yang mengembalikan stok produk yang sama) juga diulang: transaksinya sudah dibatalkan MySQL.
+        if ((isDuplikat(error) || isDeadlock(error)) && percobaan < 3) continue;
         throw error;
       }
     }
@@ -247,23 +287,28 @@ export const PesananModel = {
     const [items] = await pool.query<PesananItemRow[]>("SELECT pesanan_id, nama, qty, harga FROM pesanan_item WHERE pesanan_id IN (?) ORDER BY id", [ids]);
     const bayar = await PembayaranModel.untukPesanan(ids);
 
-    return rows.map((r) => ({
-      kode: r.kode,
-      toko: { id: r.toko_id, nama: r.toko },
-      status: r.status,
-      metode: r.metode,
-      lunas: Boolean(r.lunas),
-      total: r.total,
-      ongkir: r.ongkir,
-      totalBayar: r.total + r.ongkir,
-      alamat: r.alamat,
-      alamatLat: r.alamat_lat === null ? null : Number(r.alamat_lat),
-      alamatLng: r.alamat_lng === null ? null : Number(r.alamat_lng),
-      catatan: r.catatan,
-      dibuatPada: r.dibuat_pada.toISOString(),
-      items: items.filter((i) => i.pesanan_id === r.id).map((i) => ({ nama: i.nama, qty: i.qty, harga: i.harga })),
-      pembayaran: bayar.get(r.id) ?? null,
-    }));
+    const sekarang = new Date();
+    return rows.map((r) => {
+      const b = bayar.get(r.id);
+      return {
+        kode: r.kode,
+        toko: { id: r.toko_id, nama: r.toko },
+        status: r.status,
+        metode: r.metode,
+        lunas: Boolean(r.lunas),
+        total: r.total,
+        ongkir: r.ongkir,
+        totalBayar: r.total + r.ongkir,
+        alamat: r.alamat,
+        alamatLat: r.alamat_lat === null ? null : Number(r.alamat_lat),
+        alamatLng: r.alamat_lng === null ? null : Number(r.alamat_lng),
+        catatan: r.catatan,
+        dibuatPada: r.dibuat_pada.toISOString(),
+        items: items.filter((i) => i.pesanan_id === r.id).map((i) => ({ nama: i.nama, qty: i.qty, harga: i.harga })),
+        pembayaran: b ? keDtoPembayaranPembeli(b, { status: r.status, metode: r.metode }, sekarang) : null,
+        bisaDibatalkan: bisaDibatalkanPembeli(r.status, r.lunas, b?.status),
+      };
+    });
   },
 };
 
@@ -309,7 +354,9 @@ async function buatSekali(d: DataPesananBaru): Promise<string> {
       await conn.query("INSERT INTO pesanan_item (pesanan_id, produk_id, nama, qty, harga) VALUES (?, ?, ?, ?, ?)", [pesanan.insertId, p.id, p.nama, it.qty, p.harga]);
       await conn.query("UPDATE produk SET stok = stok - ? WHERE id = ?", [it.qty, p.id]);
     }
-    await PembayaranModel.buat(conn, { pesananId: pesanan.insertId, metode: d.metode, jumlah: total + d.ongkir });
+    // Pesanan non-COD harus dibayar sebelum batas waktu (MIDTRANS_BATAS_BAYAR_MENIT); lewat batas dibatalkan otomatis
+    const kedaluwarsaPada = d.metode === "COD" ? null : new Date(Math.floor(Date.now() / 1000) * 1000 + batasBayarMenit() * 60_000);
+    await PembayaranModel.buat(conn, { pesananId: pesanan.insertId, metode: d.metode, jumlah: total + d.ongkir, kedaluwarsaPada });
 
     await conn.commit();
     return kode;
@@ -322,30 +369,23 @@ async function buatSekali(d: DataPesananBaru): Promise<string> {
 }
 
 /**
- * Menolak pesanan yang masih Baru: status menjadi Dibatalkan, stok produk dikembalikan, dan tagihan ditandai gagal.
- * Satu transaksi; pesanan yang statusnya sudah berubah (mis. sudah diterima) tidak disentuh.
+ * Membatalkan pesanan yang masih Baru di dalam transaksi pemanggil (baris pesanan dan pembayarannya sudah dikunci):
+ * status menjadi Dibatalkan, stok produk dikembalikan, dan tagihan yang belum lunas ditandai `statusBayar`
+ * ("gagal" untuk penolakan toko/pembatalan pembeli: hanya yang masih menunggu; "kedaluwarsa" untuk lewat batas bayar:
+ * yang menunggu maupun gagal). Pesanan yang statusnya sudah bukan Baru tidak disentuh.
+ * @returns false bila tidak ada yang diubah.
  */
-async function batalkan(kode: string, tokoId: number): Promise<void> {
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
-    const [ubah] = await conn.query<ResultSetHeader>("UPDATE pesanan SET status = 'Dibatalkan' WHERE kode = ? AND toko_id = ? AND status = 'Baru'", [kode, tokoId]);
-    if (ubah.affectedRows > 0) {
-      const [[o]] = await conn.query<RowDataPacket[]>("SELECT id FROM pesanan WHERE kode = ? AND toko_id = ?", [kode, tokoId]);
-      // Pesanan lama belum mencatat produk_id: cocokkan lewat nama produk di toko yang sama
-      await conn.query(
-        `UPDATE produk p JOIN pesanan_item i ON (i.produk_id = p.id OR (i.produk_id IS NULL AND p.toko_id = ? AND p.nama = i.nama))
-            SET p.stok = p.stok + i.qty
-          WHERE i.pesanan_id = ?`,
-        [tokoId, o.id],
-      );
-      await conn.query("UPDATE pembayaran SET status = 'gagal' WHERE pesanan_id = ? AND status = 'menunggu'", [o.id]);
-    }
-    await conn.commit();
-  } catch (error) {
-    await conn.rollback();
-    throw error;
-  } finally {
-    conn.release();
-  }
+export async function batalkanDalamTransaksi(conn: Pick<PoolConnection, "query">, pesanan: { id: number; toko_id: number }, statusBayar: "gagal" | "kedaluwarsa"): Promise<boolean> {
+  const [ubah] = await conn.query<ResultSetHeader>("UPDATE pesanan SET status = 'Dibatalkan' WHERE id = ? AND status = 'Baru'", [pesanan.id]);
+  if (ubah.affectedRows === 0) return false;
+  // Pesanan lama belum mencatat produk_id: cocokkan lewat nama produk di toko yang sama
+  await conn.query(
+    `UPDATE produk p JOIN pesanan_item i ON (i.produk_id = p.id OR (i.produk_id IS NULL AND p.toko_id = ? AND p.nama = i.nama))
+        SET p.stok = p.stok + i.qty
+      WHERE i.pesanan_id = ?`,
+    [pesanan.toko_id, pesanan.id],
+  );
+  const statusLama = statusBayar === "kedaluwarsa" ? ["menunggu", "gagal"] : ["menunggu"];
+  await conn.query("UPDATE pembayaran SET status = ? WHERE pesanan_id = ? AND status IN (?)", [statusBayar, pesanan.id, statusLama]);
+  return true;
 }

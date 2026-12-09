@@ -9,7 +9,9 @@ import { OrderNotification } from "./OrderNotification";
 import { SystemNotification } from "./SystemNotification";
 
 export function NotificationsView({ initial }: { initial: Notifikasi[] }) {
-  const { list, tab, setTab, unread, count, markAllRead, terima, tolak, selesaikan, pendingKode, error } = useNotifications(initial);
+  // Selama ada pesanan yang menunggu pembayaran, useNotifications memeriksa keadaannya berkala dan memuat ulang daftar
+  // bila berubah, agar tombol Terima muncul begitu dibayar
+  const { list, tab, setTab, unread, count, markAllRead, terima, tolak, selesaikan, pendingKode, error, adaMenungguBayar, pantauGagal } = useNotifications(initial);
 
   return (
     <>
@@ -59,7 +61,13 @@ export function NotificationsView({ initial }: { initial: Notifikasi[] }) {
 
       <div className="mt-6 flex justify-between text-xs text-muted">
         <span>Menampilkan {list.length} notifikasi terbaru</span>
-        <span>Daftar pesanan diperbarui saat halaman dibuka</span>
+        <span>
+          {!adaMenungguBayar
+            ? "Daftar pesanan diperbarui saat halaman dibuka"
+            : pantauGagal
+              ? "Status pembayaran belum bisa diperbarui. Dicoba lagi otomatis."
+              : "Status pembayaran diperbarui otomatis"}
+        </span>
       </div>
     </>
   );

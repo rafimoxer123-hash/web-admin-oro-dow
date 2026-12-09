@@ -111,9 +111,23 @@ export function useProducts(initial: HalamanProduk, onChanged?: () => void) {
     return null;
   };
 
+  /** Menghapus produk secara permanen. */
+  const hapus = async (id: number) => {
+    setError(null);
+    const result = await productClient.remove(id);
+    if (!result.ok) {
+      setError(result.message ?? "Gagal menghapus produk.");
+      return;
+    }
+    setItems((list) => list.filter((p) => p.id !== id));
+    setTotal((t) => Math.max(0, t - 1));
+    setRevision((n) => n + 1);
+    onChanged?.();
+  };
+
   return {
     rows: items, total, page, setPage, perPage, setPerPage: ubahPerPage, tab, setTab: ubahTab,
     query, setQuery: ubahQuery, ketersediaan, setKetersediaan: ubahKetersediaan,
-    setAktif, tambah, ubah, error, loading,
+    setAktif, tambah, ubah, hapus, error, loading,
   };
 }

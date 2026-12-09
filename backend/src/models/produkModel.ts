@@ -42,7 +42,10 @@ export interface HalamanProduk {
 /** Model tabel `produk`. Hanya berisi akses database. */
 export const ProdukModel = {
   async semua(tokoId: number): Promise<ProdukRow[]> {
-    const [rows] = await pool.query<ProdukRow[]>(`SELECT ${KOLOM} FROM produk WHERE toko_id = ? ORDER BY id`, [tokoId]);
+    const [rows] = await pool.query<ProdukRow[]>(
+      `SELECT ${KOLOM} FROM produk WHERE toko_id = ? ORDER BY dibuat_pada DESC, id DESC`,
+      [tokoId],
+    );
     return rows;
   },
 
@@ -66,7 +69,10 @@ export const ProdukModel = {
     const total = Number(jumlah[0].total);
     const totalPages = Math.max(1, Math.ceil(total / opsi.limit));
     const page = Math.min(opsi.page, totalPages);
-    const [rows] = await pool.query<ProdukRow[]>(`SELECT ${KOLOM} FROM produk WHERE ${kondisi} ORDER BY id LIMIT ? OFFSET ?`, [...params, opsi.limit, (page - 1) * opsi.limit]);
+    const [rows] = await pool.query<ProdukRow[]>(
+      `SELECT ${KOLOM} FROM produk WHERE ${kondisi} ORDER BY dibuat_pada DESC, id DESC LIMIT ? OFFSET ?`,
+      [...params, opsi.limit, (page - 1) * opsi.limit],
+    );
     return { data: rows, meta: { page, limit: opsi.limit, total, totalPages } };
   },
 
@@ -82,7 +88,10 @@ export const ProdukModel = {
 
   /** @returns id produk baru */
   async tambah(d: ProdukBaruData): Promise<number> {
-    const [hasil] = await pool.query<ResultSetHeader>("INSERT INTO produk (toko_id, nama, kategori, harga, stok, aktif, foto) VALUES (?, ?, ?, ?, ?, 1, ?)", [d.tokoId, d.nama, d.kategori, d.harga, d.stok, d.foto]);
+    const [hasil] = await pool.query<ResultSetHeader>(
+      "INSERT INTO produk (toko_id, nama, kategori, harga, stok, aktif, foto, dibuat_pada) VALUES (?, ?, ?, ?, ?, 1, ?, NOW())",
+      [d.tokoId, d.nama, d.kategori, d.harga, d.stok, d.foto],
+    );
     return hasil.insertId;
   },
 
@@ -98,6 +107,12 @@ export const ProdukModel = {
     }
     if (set.length === 0) return false;
     const [hasil] = await pool.query<ResultSetHeader>(`UPDATE produk SET ${set.join(", ")} WHERE id = ? AND toko_id = ?`, [...params, id, tokoId]);
+    return hasil.affectedRows > 0;
+  },
+
+  /** @returns true bila produk milik toko tersebut berhasil dihapus */
+  async hapus(id: number, tokoId: number): Promise<boolean> {
+    const [hasil] = await pool.query<ResultSetHeader>("DELETE FROM produk WHERE id = ? AND toko_id = ?", [id, tokoId]);
     return hasil.affectedRows > 0;
   },
 
@@ -136,7 +151,10 @@ export const ProdukModel = {
     }
     const [hit] = await pool.query<RowDataPacket[]>(`SELECT COUNT(*) AS total FROM produk WHERE ${kondisi}`, params);
     const h = hitungHalaman(Number(hit[0].total), page, limit);
-    const [rows] = await pool.query<RowDataPacket[]>(`SELECT id, nama, kategori, harga, stok, foto FROM produk WHERE ${kondisi} ORDER BY id LIMIT ? OFFSET ?`, [...params, h.limit, h.offset]);
+    const [rows] = await pool.query<RowDataPacket[]>(
+      `SELECT id, nama, kategori, harga, stok, foto FROM produk WHERE ${kondisi} ORDER BY dibuat_pada DESC, id DESC LIMIT ? OFFSET ?`,
+      [...params, h.limit, h.offset],
+    );
     return { rows, meta: metaDari(h) };
   },
 
@@ -148,7 +166,7 @@ export const ProdukModel = {
       sql += " AND kategori = ?";
       params.push(kategori);
     }
-    const [rows] = await pool.query<RowDataPacket[]>(`${sql} ORDER BY id`, params);
+    const [rows] = await pool.query<RowDataPacket[]>(`${sql} ORDER BY dibuat_pada DESC, id DESC`, params);
     return rows;
   },
 };

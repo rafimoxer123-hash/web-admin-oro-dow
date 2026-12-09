@@ -2,6 +2,7 @@ import { Router } from "express";
 import { daftar as daftarPengguna, ubahStatus as ubahStatusAkun } from "../controllers/superUserController";
 import { daftarAudit, daftarHarga, hapusHarga, tambahHarga, ubahHarga } from "../controllers/superSistemController";
 import { daftar as daftarToko, detail as detailToko, ringkasan, ubah as ubahToko, ubahStatus as ubahStatusToko } from "../controllers/superTokoController";
+import { ulasanSuper } from "../controllers/ulasanController";
 import { requireAuth, requireRole } from "../middleware/auth";
 
 // Khusus super admin: melihat dan mengelola seluruh toko, akun, harga acuan, dan log audit
@@ -19,6 +20,8 @@ router.get("/users", daftarPengguna);
 router.patch("/users/:id/status", ubahStatusAkun);
 
 router.get("/audit", daftarAudit);
+
+router.get("/reviews", ulasanSuper);
 
 router.get("/price-ranges", daftarHarga);
 router.post("/price-ranges", tambahHarga);

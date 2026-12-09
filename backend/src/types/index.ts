@@ -64,6 +64,7 @@ export interface PesananRow extends RowDataPacket {
   lunas: number;
   status: StatusPesanan;
   total: number;
+  ongkir: number;
   alamat: string | null;
   alamat_lat: string | null;
   alamat_lng: string | null;
@@ -76,6 +77,33 @@ export interface PesananItemRow extends RowDataPacket {
   nama: string;
   qty: number;
   harga: number;
+}
+
+/** Status tagihan di tabel `pembayaran`. */
+export type StatusBayar = "menunggu" | "berhasil" | "gagal" | "kedaluwarsa";
+
+/**
+ * Sebab dana perlu dikembalikan (perluRefund): "setelah_batal" = uang masuk untuk pesanan yang sudah Dibatalkan;
+ * "pembayaran_ganda" = pembayaran kedua untuk pesanan yang masih berjalan.
+ */
+export type AlasanRefund = "setelah_batal" | "pembayaran_ganda";
+
+/** Tagihan pesanan menurut sudut pandang toko (pedagang). */
+export interface PembayaranTokoDto {
+  status: StatusBayar;
+  penyedia: "manual" | "midtrans";
+  jumlah: number;
+  dibayarPada: string | null;
+  /** Batas bayar (ISO 8601); null untuk COD dan pesanan lama */
+  kedaluwarsaPada: string | null;
+  /** payment_type Midtrans, mis. "bank_transfer", "echannel", "qris", "gopay" */
+  jenisBayar: string | null;
+  /** order_id Midtrans percobaan bayar terkini (untuk dicocokkan di dashboard Midtrans) */
+  referensi: string | null;
+  /** Ada dana yang harus dikembalikan manual oleh admin pasar (lihat alasanRefund) */
+  perluRefund: boolean;
+  /** Null kecuali perluRefund: "setelah_batal" bila pesanan Dibatalkan, selain itu "pembayaran_ganda" */
+  alasanRefund: AlasanRefund | null;
 }
 
 export interface PesananDto {
@@ -91,6 +119,12 @@ export interface PesananDto {
   catatan: string | null;
   dibuatPada: string;
   items: { nama: string; qty: number; harga: number }[];
+  ongkir: number;
+  /** total + ongkir: yang dibayar pembeli */
+  totalBayar: number;
+  /** Boleh diterima/diselesaikan: COD, atau pembayaran online sudah lunas */
+  bisaDiproses: boolean;
+  pembayaran: PembayaranTokoDto | null;
 }
 
 export const KATEGORI_PENGELUARAN = ["Bahan baku", "Operasional", "Sewa lapak"] as const;

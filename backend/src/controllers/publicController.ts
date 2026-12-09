@@ -24,6 +24,9 @@ const toDto = (r: TokoPublikRow) => ({
   jamTutup: r.jam_tutup,
   terdaftarSejak: r.dibuat_pada.toISOString(),
   jumlahProduk: Number(r.produk),
+  // Rata-rata rating pembeli (1 desimal); null bila belum ada ulasan
+  rating: r.rating === null ? null : Math.round(Number(r.rating) * 10) / 10,
+  jumlahUlasan: Number(r.ulasan),
 });
 
 // GET /api/public/stores?q=warung

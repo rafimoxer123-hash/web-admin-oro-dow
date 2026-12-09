@@ -1,11 +1,13 @@
 export type * from "./ai";
 export type * from "./auth";
 export type * from "./help";
+export type * from "./kurir";
 export type * from "./merchant";
 export type * from "./notification";
 export type * from "./order";
 export type * from "./payment";
 export type * from "./product";
 export type * from "./report";
+export type * from "./review";
 export type * from "./store";
 export type * from "./super";

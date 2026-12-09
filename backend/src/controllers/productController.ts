@@ -136,3 +136,29 @@ export async function ubah(req: Request, res: Response) {
     galatServer(res, error);
   }
 }
+
+// DELETE /api/products/:id
+export async function hapus(req: Request, res: Response) {
+  const vId = validateIdProduk(req.params.id);
+  if (!vId.ok) return res.status(400).json(fail(vId.message));
+  const id = vId.data;
+  const tokoId = tokoDari(req);
+
+  try {
+    const lama = await ProdukModel.cari(id, tokoId);
+    if (!lama) return res.status(404).json(fail("Produk tidak ditemukan."));
+
+    if (!(await ProdukModel.hapus(id, tokoId))) {
+      return res.status(404).json(fail("Produk tidak ditemukan."));
+    }
+
+    await hapusFoto(lama.foto, tokoId, `produk-${tokoId}`);
+    res.json({ status: "success", message: "Produk berhasil dihapus." });
+  } catch (error: unknown) {
+    const code = typeof error === "object" && error !== null && "code" in error ? (error as { code?: string }).code : undefined;
+    if (code === "ER_ROW_IS_REFERENCED_2") {
+      return res.status(400).json(fail("Produk sudah memiliki riwayat pesanan sehingga tidak dapat dihapus. Silakan nonaktifkan saja."));
+    }
+    galatServer(res, error);
+  }
+}

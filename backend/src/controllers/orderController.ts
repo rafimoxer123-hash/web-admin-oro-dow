@@ -1,9 +1,12 @@
 import type { Request, Response } from "express";
 import { PesananModel } from "../models/pesananModel";
 import { catatAudit } from "../services/audit";
+import { batalkanPesanan, segarkanPembayaran } from "../services/pembayaran";
+import { PESAN_BAYAR } from "../services/pembayaranStatus";
 import { STATUS_BERIKUTNYA, STATUS_PESANAN, type StatusPesanan } from "../types";
 import { validateKodePesanan, validateStatusPesanan } from "../validators";
 import { fail, galatServer, integerQuery, tokoDari } from "./helpers";
+import { balasGalatPembayaran } from "./paymentController";
 
 const isStatus = (v: unknown): v is StatusPesanan => STATUS_PESANAN.includes(v as StatusPesanan);
 const isTanggal = (v: unknown): v is string => {
@@ -64,7 +67,12 @@ export async function detail(req: Request, res: Response) {
   const vKode = validateKodePesanan(req.params.kode);
   if (!vKode.ok) return res.status(400).json(fail(vKode.message));
   try {
-    const [pesanan] = await PesananModel.cari(tokoDari(req), { kode: vKode.data });
+    const tokoId = tokoDari(req);
+    const id = await PesananModel.idMilikToko(vKode.data, tokoId);
+    if (!id) return res.status(404).json(fail("Pesanan tidak ditemukan."));
+    // Status bayar ditanyakan ke Midtrans (paling cepat tiap 15 detik) dan batas bayar diperiksa; galatnya hanya dicatat
+    await segarkanPembayaran(id, 15_000);
+    const [pesanan] = await PesananModel.cari(tokoId, { kode: vKode.data });
     if (!pesanan) return res.status(404).json(fail("Pesanan tidak ditemukan."));
     res.json({ status: "success", data: pesanan });
   } catch (error) {
@@ -73,6 +81,8 @@ export async function detail(req: Request, res: Response) {
 }
 
 // PATCH /api/orders/:kode/status  { "status": "Diproses" }
+// Pesanan non-COD baru boleh diterima/diselesaikan setelah lunas; penolakan (Dibatalkan) hanya untuk pesanan Baru
+// yang belum dibayar online, dan ikut membatalkan sesi Midtrans yang masih terbuka.
 export async function ubahStatus(req: Request, res: Response) {
   const vKode = validateKodePesanan(req.params.kode);
   if (!vKode.ok) return res.status(400).json(fail(vKode.message));
@@ -82,17 +92,36 @@ export async function ubahStatus(req: Request, res: Response) {
 
   try {
     const tokoId = tokoDari(req);
-    const [pesanan] = await PesananModel.cari(tokoId, { kode: vKode.data });
-    if (!pesanan) return res.status(404).json(fail("Pesanan tidak ditemukan."));
+    const id = await PesananModel.idMilikToko(vKode.data, tokoId);
+    let [pesanan] = await PesananModel.cari(tokoId, { kode: vKode.data });
+    if (!id || !pesanan) return res.status(404).json(fail("Pesanan tidak ditemukan."));
     const tolak = pesanan.status === "Baru" && status === "Dibatalkan";
     if (STATUS_BERIKUTNYA[pesanan.status] !== status && !tolak) {
       return res.status(400).json(fail(`Pesanan berstatus ${pesanan.status} tidak dapat diubah menjadi ${status}.`));
     }
 
-    await PesananModel.ubahStatus(vKode.data, tokoId, status);
-    if (tolak) await catatAudit(req.user!.id, "tolak_pesanan", "pesanan", null, vKode.data);
-    res.json({ status: "success", data: { ...pesanan, status } });
+    if (tolak) {
+      await batalkanPesanan(id, "toko");
+      await catatAudit(req.user!.id, "tolak_pesanan", "pesanan", null, vKode.data);
+    } else {
+      if (!pesanan.bisaDiproses) {
+        // Bisa jadi baru saja dibayar (webhook Midtrans tidak menjangkau localhost): tanyakan dulu ke Midtrans
+        await segarkanPembayaran(id, 3_000);
+        [pesanan] = await PesananModel.cari(tokoId, { kode: vKode.data });
+        if (!pesanan) return res.status(404).json(fail("Pesanan tidak ditemukan."));
+        if (pesanan.status === "Dibatalkan") return res.status(409).json(fail("Pesanan sudah dibatalkan."));
+        if (!pesanan.bisaDiproses) return res.status(409).json(fail(PESAN_BAYAR.belumDibayarToko));
+      }
+      // Bersyarat status lama dan lunas: perubahan bersamaan (mis. dibatalkan otomatis) tidak tertimpa
+      if (!(await PesananModel.ubahStatus(vKode.data, tokoId, pesanan.status, status as "Diproses" | "Selesai"))) {
+        const [terkini] = await PesananModel.cari(tokoId, { kode: vKode.data });
+        if (terkini && terkini.status === pesanan.status && !terkini.bisaDiproses) return res.status(409).json(fail(PESAN_BAYAR.belumDibayarToko));
+        return res.status(409).json(fail("Status pesanan baru saja berubah. Muat ulang lalu coba lagi."));
+      }
+    }
+    const [hasil] = await PesananModel.cari(tokoId, { kode: vKode.data });
+    res.json({ status: "success", data: hasil ?? { ...pesanan, status } });
   } catch (error) {
-    galatServer(res, error);
+    balasGalatPembayaran(res, error);
   }
 }

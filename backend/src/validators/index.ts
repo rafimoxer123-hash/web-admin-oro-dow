@@ -1,5 +1,6 @@
 import { KATEGORI_PRODUK, STATUS_PESANAN, type KategoriProduk, type StatusPesanan } from "../types";
-import { METODE_BAYAR, type MetodeBayar } from "../config";
+import { METODE_BAYAR, METODE_GOPAY_LAMA, type MetodeBayar } from "../config";
+import { KURIR_KODE, LAYANAN_KURIR, type KurirKode, type LayananKurir } from "../types/kurir";
 
 /** Hasil validasi: `errors` berisi satu pesan per kolom yang salah. */
 export type Result<T> = { ok: true; data: T } | { ok: false; errors: Record<string, string>; message: string };
@@ -241,7 +242,9 @@ export function validatePesananBaru(body: unknown): Result<PesananBaru> {
     if ([...gabung.values()].some((q) => q > 50)) errors.items = "Jumlah satu produk maksimal 50.";
   }
 
-  if (!METODE_BAYAR.includes(b.metode as MetodeBayar)) errors.metode = "Metode pembayaran tidak dikenal.";
+  // Nama lama "GoPay Auto-deduct" (aplikasi versi lama) tetap diterima dan disimpan sebagai "GoPay"
+  const metode = b.metode === METODE_GOPAY_LAMA ? "GoPay" : b.metode;
+  if (!METODE_BAYAR.includes(metode as MetodeBayar)) errors.metode = "Metode pembayaran tidak dikenal.";
 
   const alamat = str(b.alamat);
   if (alamat.length < 5 || alamat.length > 200) errors.alamat = "Alamat pengiriman 5–200 karakter.";
@@ -257,7 +260,7 @@ export function validatePesananBaru(body: unknown): Result<PesananBaru> {
 
   return hasil(errors, {
     items: [...gabung].map(([produkId, qty]) => ({ produkId, qty })),
-    metode: b.metode as MetodeBayar,
+    metode: metode as MetodeBayar,
     alamat,
     catatan: catatan || null,
     lat: punyaLat && !errors.lokasi ? Math.round((b.lat as number) * 1e6) / 1e6 : null,
@@ -360,4 +363,132 @@ export function validateTokenGoogle(body: unknown): Result<{ idToken: string }> 
   return idToken.length >= 20 && idToken.length <= 4096 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(idToken)
     ? { ok: true, data: { idToken } }
     : { ok: false, errors: { idToken: "Token Google tidak valid." }, message: "Token Google tidak valid." };
+}
+
+export interface RatingTokoInput {
+  rating: number;
+  komentar: string | null;
+}
+
+// Komentar ulasan: tanda baca umum termasuk ! dan ?; menolak < > { } ; = dan sejenisnya.
+const TEKS_ULASAN = /^[\p{L}\p{N} .,'&()/#:+!?-]+$/u;
+
+/** Rating toko dari pembeli: bilangan bulat 1–5 dan komentar opsional (maks. 300 karakter). */
+export function validateRatingToko(body: unknown): Result<RatingTokoInput> {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const rating = Number(b.rating);
+  const komentar = str(b.komentar).replace(/\s+/g, " ");
+  const errors: Record<string, string> = {};
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) errors.rating = "Rating harus 1 sampai 5 bintang.";
+  if (komentar.length > 300) errors.komentar = "Komentar maksimal 300 karakter.";
+  else if (komentar && !TEKS_ULASAN.test(komentar)) errors.komentar = "Komentar hanya boleh huruf, angka, spasi, dan tanda baca umum.";
+  return hasil(errors, { rating, komentar: komentar || null });
+}
+
+// ---------- Kurir on-demand (GoSend/GrabExpress lewat Biteship) ----------
+
+export interface PanggilKurirInput {
+  kurir: KurirKode;
+  layanan: LayananKurir;
+}
+
+/** POST /api/orders/:kode/kurir  { kurir: "gojek"|"grab", layanan: "instant"|"same_day"|"instant_car" } */
+export function validatePanggilKurir(body: unknown): Result<PanggilKurirInput> {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const errors: Record<string, string> = {};
+  if (!KURIR_KODE.includes(b.kurir as KurirKode)) errors.kurir = "Kurir harus gojek atau grab.";
+  if (!LAYANAN_KURIR.includes(b.layanan as LayananKurir)) errors.layanan = "Layanan harus instant, same_day, atau instant_car.";
+  return hasil(errors, { kurir: b.kurir as KurirKode, layanan: b.layanan as LayananKurir });
+}
+
+/** POST /api/orders/:kode/kurir/batal  { alasan?: string (maks. 200 karakter) } */
+export function validateBatalKurir(body: unknown): Result<{ alasan: string | null }> {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const errors: Record<string, string> = {};
+  if (b.alasan !== undefined && b.alasan !== null && typeof b.alasan !== "string") errors.alasan = "Alasan pembatalan harus berupa teks.";
+  const alasan = str(b.alasan).replace(/\s+/g, " ");
+  if (alasan.length > 200) errors.alasan = "Alasan pembatalan maksimal 200 karakter.";
+  else if (alasan && !TEKS_ULASAN.test(alasan)) errors.alasan = "Alasan hanya boleh huruf, angka, spasi, dan tanda baca umum.";
+  return hasil(errors, { alasan: alasan || null });
+}
+
+// ---------- Pencarian alamat (Google Maps) ----------
+
+const ID_TEMPAT = /^[A-Za-z0-9_-]{1,300}$/;
+const TOKEN_SESI = /^[A-Za-z0-9_-]{8,64}$/;
+const ANGKA_DESIMAL = /^-?\d{1,3}(\.\d{1,15})?$/;
+const KARAKTER_KONTROL = /[\u0000-\u001f\u007f]/;
+
+/** Nilai query string tunggal (bukan larik/objek); undefined bila tidak dikirim. */
+const satuQuery = (v: unknown): string | undefined | null => (v === undefined ? undefined : typeof v === "string" ? v.trim() : null);
+
+/** Koordinat dari query string; null bila tidak valid atau di luar rentang. */
+function koordinatQuery(v: string, min: number, maks: number): number | null {
+  if (!ANGKA_DESIMAL.test(v)) return null;
+  const n = Number(v);
+  return KOORDINAT(n, min, maks) ? n : null;
+}
+
+/** Token sesi Places opsional; galat bila dikirim tetapi formatnya salah. */
+function sesiQuery(v: unknown, errors: Record<string, string>): string | null {
+  const sesi = satuQuery(v);
+  if (sesi === undefined || sesi === "") return null;
+  if (sesi === null || !TOKEN_SESI.test(sesi)) {
+    errors.session = "Token sesi pencarian tidak valid.";
+    return null;
+  }
+  return sesi;
+}
+
+export interface GeoAutocompleteInput {
+  q: string;
+  session: string | null;
+  /** Titik bias pencarian (opsional, berpasangan); tanpa nilai memakai lokasi pasar */
+  lat: number | null;
+  lng: number | null;
+}
+
+/** GET /api/geo/autocomplete?q=&session=&lat=&lng= */
+export function validateGeoAutocomplete(query: unknown): Result<GeoAutocompleteInput> {
+  const b = (query ?? {}) as Record<string, unknown>;
+  const errors: Record<string, string> = {};
+  const qMentah = satuQuery(b.q);
+  const q = (qMentah ?? "").replace(/\s+/g, " ");
+  if (!q || q.length > 100) errors.q = "Kata kunci alamat 1–100 karakter.";
+  else if (KARAKTER_KONTROL.test(q)) errors.q = "Kata kunci alamat mengandung karakter yang tidak diizinkan.";
+  const session = sesiQuery(b.session, errors);
+
+  const latMentah = satuQuery(b.lat);
+  const lngMentah = satuQuery(b.lng);
+  const punyaLat = latMentah !== undefined && latMentah !== "";
+  const punyaLng = lngMentah !== undefined && lngMentah !== "";
+  let lat: number | null = null;
+  let lng: number | null = null;
+  if (punyaLat || punyaLng) {
+    lat = punyaLat && latMentah !== null ? koordinatQuery(latMentah, -90, 90) : null;
+    lng = punyaLng && lngMentah !== null ? koordinatQuery(lngMentah, -180, 180) : null;
+    if (lat === null || lng === null) errors.lokasi = "Koordinat lokasi tidak valid.";
+  }
+  return hasil(errors, { q, session, lat: errors.lokasi ? null : lat, lng: errors.lokasi ? null : lng });
+}
+
+/** GET /api/geo/place/:placeId?session= */
+export function validateGeoPlace(placeId: unknown, query: unknown): Result<{ placeId: string; session: string | null }> {
+  const errors: Record<string, string> = {};
+  const id = typeof placeId === "string" ? placeId.trim() : "";
+  if (!ID_TEMPAT.test(id)) errors.placeId = "ID tempat tidak valid.";
+  const session = sesiQuery(((query ?? {}) as Record<string, unknown>).session, errors);
+  return hasil(errors, { placeId: id, session });
+}
+
+/** GET /api/geo/reverse?lat=&lng= */
+export function validateGeoReverse(query: unknown): Result<{ lat: number; lng: number }> {
+  const b = (query ?? {}) as Record<string, unknown>;
+  const latMentah = satuQuery(b.lat);
+  const lngMentah = satuQuery(b.lng);
+  const lat = typeof latMentah === "string" ? koordinatQuery(latMentah, -90, 90) : null;
+  const lng = typeof lngMentah === "string" ? koordinatQuery(lngMentah, -180, 180) : null;
+  const errors: Record<string, string> = {};
+  if (lat === null || lng === null) errors.lokasi = "Koordinat lokasi tidak valid.";
+  return hasil(errors, { lat: lat ?? 0, lng: lng ?? 0 });
 }

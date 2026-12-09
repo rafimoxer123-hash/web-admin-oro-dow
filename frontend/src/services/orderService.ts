@@ -17,11 +17,6 @@ export const orderService = {
     return { ...res, data: res.data.map(toPesanan) };
   },
 
-  async getAll(): Promise<Pesanan[]> {
-    const res = await authRequest<{ data: PesananDto[] }>("/orders");
-    return res.data.map(toPesanan);
-  },
-
   async getRecent(limit = 3, status?: Pesanan["status"]): Promise<Pesanan[]> {
     const q = new URLSearchParams({ limit: String(limit) });
     if (status) q.set("status", status);

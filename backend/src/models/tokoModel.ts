@@ -34,11 +34,15 @@ export interface TokoPublikRow extends RowDataPacket {
   jam_tutup: string;
   dibuat_pada: Date;
   produk: number;
+  rating: string | null;
+  ulasan: number;
 }
 
 // Toko "publik" = toko yang akun pedagangnya sudah diverifikasi pengelola
 const SELECT_TOKO_PUBLIK = `SELECT t.id, t.nama, t.lokasi, t.foto, t.telepon, t.pemilik, t.deskripsi, t.jam_buka, t.jam_tutup, t.dibuat_pada,
-        (SELECT COUNT(*) FROM produk p WHERE p.toko_id = t.id AND p.aktif = 1) AS produk
+        (SELECT COUNT(*) FROM produk p WHERE p.toko_id = t.id AND p.aktif = 1) AS produk,
+        (SELECT AVG(r.rating) FROM ulasan_toko r WHERE r.toko_id = t.id) AS rating,
+        (SELECT COUNT(*) FROM ulasan_toko r WHERE r.toko_id = t.id) AS ulasan
    FROM toko t
   WHERE EXISTS (SELECT 1 FROM users u WHERE u.toko_id = t.id AND u.role = 'pedagang' AND u.status = 'aktif')`;
 

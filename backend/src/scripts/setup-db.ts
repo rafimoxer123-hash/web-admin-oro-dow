@@ -88,6 +88,13 @@ const faq: Faq[] = [
 // Perkiraan harga pasar tradisional (Rp per porsi); mudah diubah langsung di tabel harga_acuan
 const hargaAcuan: [kataKunci: string, min: number, maks: number][] = [["rawon",15000,40000],["soto",10000,30000],["nasi pecel",8000,25000],["nasi goreng",10000,30000],["mie ayam",8000,25000],["bakso",10000,30000],["nasi campur",10000,30000],["nasi rames",8000,25000],["rujak cingur",10000,25000],["tempe mendol",2000,15000],["tahu",1000,10000],["perkedel",1000,8000],["ayam goreng",8000,30000],["telur",2000,10000],["es teh",3000,15000],["es jeruk",4000,15000],["es campur",8000,20000],["es kelapa",6000,20000],["es dawet",4000,15000],["kopi",3000,25000],["jus",8000,25000],["wedang",3000,15000],["air mineral",3000,8000],["lemper",2000,10000],["kue lumpur",1000,8000],["klepon",1000,8000],["onde onde",1000,8000],["pisang goreng",1000,10000],["lumpia",2000,10000],["arem arem",1500,8000],["cenil",2000,10000],["serabi",2000,12000],["putu",2000,10000],["dimsum",5000,25000]];
 
+/** Satu pernyataan "CREATE TABLE IF NOT EXISTS <tabel> (...);" dari schema.sql, agar definisi tabel hanya ditulis di satu tempat. */
+function ddlDariSkema(skema: string, tabel: string): string {
+  const cocok = skema.match(new RegExp(`CREATE TABLE IF NOT EXISTS ${tabel} \\([\\s\\S]*?\\r?\\n\\);`));
+  if (!cocok) throw new Error(`Definisi tabel ${tabel} tidak ditemukan di sql/schema.sql`);
+  return cocok[0];
+}
+
 async function tambahKolomJikaBelum(conn: mysql.Connection, tabel: string, kolom: string, definisi: string) {
   const [rows] = await conn.query<RowDataPacket[]>(`SHOW COLUMNS FROM \`${tabel}\` LIKE ?`, [kolom]);
   if (rows.length === 0) {
@@ -112,7 +119,13 @@ async function main() {
   await conn.changeUser({ database: dbName });
 
   console.log("Membuat tabel…");
-  await conn.query(fs.readFileSync(path.join(__dirname, "../../sql/schema.sql"), "utf8"));
+  const skema = fs.readFileSync(path.join(__dirname, "../../sql/schema.sql"), "utf8");
+  await conn.query(skema);
+
+  // Tabel kurir on-demand (GoSend/GrabExpress lewat Biteship) sudah ikut dibuat schema.sql di atas; dipastikan lagi
+  // secara eksplisit (CREATE TABLE IF NOT EXISTS, aman diulang) dengan definisi yang sama dari schema.sql.
+  console.log("Memastikan tabel pengiriman (kurir)…");
+  await conn.query(ddlDariSkema(skema, "pengiriman"));
 
   console.log("Melengkapi kolom users…");
   await tambahKolomJikaBelum(conn, "users", "email", "VARCHAR(150) NULL UNIQUE");
@@ -144,6 +157,13 @@ async function main() {
   await tambahKolomJikaBelum(conn, "pesanan", "catatan", "VARCHAR(200) NULL");
   // Status "ditangguhkan" untuk akun yang dinonaktifkan super admin (aman diulang)
   await conn.query("ALTER TABLE users MODIFY status ENUM('menunggu','aktif','ditangguhkan') NOT NULL DEFAULT 'menunggu'");
+  // Pembayaran online lewat Midtrans Snap: percobaan bayar, status transaksi dari Midtrans, dan penanda refund
+  console.log("Melengkapi kolom pembayaran (Midtrans)…");
+  await tambahKolomJikaBelum(conn, "pembayaran", "id_transaksi", "VARCHAR(64) NULL");
+  await tambahKolomJikaBelum(conn, "pembayaran", "jenis_bayar", "VARCHAR(40) NULL");
+  await tambahKolomJikaBelum(conn, "pembayaran", "percobaan", "INT NOT NULL DEFAULT 0");
+  await tambahKolomJikaBelum(conn, "pembayaran", "disinkron_pada", "DATETIME NULL");
+  await tambahKolomJikaBelum(conn, "pembayaran", "perlu_refund", "TINYINT(1) NOT NULL DEFAULT 0");
 
   const [[sudah]] = await conn.query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM users WHERE email = ?", [DEMO_EMAIL]);
   if (sudah.n > 0) {

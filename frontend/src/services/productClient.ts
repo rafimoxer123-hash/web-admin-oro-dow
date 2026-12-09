@@ -67,4 +67,12 @@ export const productClient = {
       return { ok: false, message: e instanceof ApiError ? e.message : "Tidak dapat terhubung ke server." };
     }
   },
+
+  async remove(id: number): Promise<AuthResult> {
+    try {
+      return await request<AuthResult>(`/api/products/${id}`, { method: "DELETE" });
+    } catch (e) {
+      return { ok: false, message: e instanceof ApiError ? e.message : "Tidak dapat terhubung ke server." };
+    }
+  },
 };

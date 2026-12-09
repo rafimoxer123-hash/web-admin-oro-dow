@@ -1,3 +1,4 @@
+import { createSecretKey, type KeyObject } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { UserModel } from "../models/userModel";
@@ -8,6 +9,20 @@ export function jwtSecret(): string {
   const secret = process.env.JWT_SECRET;
   if (!secret) throw new Error("JWT_SECRET belum diatur di backend/.env");
   return secret;
+}
+
+let kunciTersimpan: { rahasia: string; kunci: KeyObject } | null = null;
+
+/**
+ * JWT_SECRET sebagai KeyObject untuk jwt.verify, dibuat ulang hanya bila nilainya berubah. Dengan rahasia berupa string,
+ * jsonwebtoken mencoba createPublicKey() dulu (selalu gagal) pada setiap verifikasi sehingga beberapa kali lebih mahal,
+ * padahal pembatas permintaan memverifikasi token di hampir setiap permintaan /api yang membawanya. Algoritme yang
+ * diterima tetap sama (HS256/384/512 untuk kunci rahasia).
+ */
+function kunciVerifikasi(): KeyObject {
+  const rahasia = jwtSecret();
+  if (kunciTersimpan?.rahasia !== rahasia) kunciTersimpan = { rahasia, kunci: createSecretKey(Buffer.from(rahasia)) };
+  return kunciTersimpan.kunci;
 }
 
 /** Peran pembeli (aplikasi mobile). Token pembeli tidak berlaku di endpoint pedagang dan pengelola, begitu juga sebaliknya. */
@@ -23,6 +38,20 @@ function isAuthClaims(payload: string | jwt.JwtPayload): payload is AuthClaims {
     || (typeof payload.authVersion === "number" && Number.isSafeInteger(payload.authVersion) && payload.authVersion >= 0);
 }
 
+/**
+ * Id akun dari header Authorization "Bearer <token>" bila tanda tangan dan bentuk klaimnya sah, tanpa memeriksa database;
+ * selain itu null. Hanya untuk kunci pembatas permintaan (middleware/pembatas.ts): hak akses tetap diputuskan autentikasi.
+ */
+export function idAkunDariBearer(header: string | undefined): number | null {
+  if (!header?.startsWith("Bearer ")) return null;
+  try {
+    const verified = jwt.verify(header.slice(7), kunciVerifikasi());
+    return isAuthClaims(verified) ? verified.id : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Membuat middleware autentikasi: memeriksa token, lalu status akun ke database, lalu apakah peran diizinkan. */
 function autentikasi(bolehPembeli: boolean) {
   return async (req: Request, res: Response, next: NextFunction) => {
@@ -34,7 +63,7 @@ function autentikasi(bolehPembeli: boolean) {
 
     let payload: AuthClaims;
     try {
-      const verified = jwt.verify(token, jwtSecret());
+      const verified = jwt.verify(token, kunciVerifikasi());
       if (!isAuthClaims(verified)) {
         return res.status(401).json({ status: "error", message: "Token sesi tidak valid." });
       }

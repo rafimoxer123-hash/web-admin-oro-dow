@@ -119,6 +119,11 @@ CREATE TABLE IF NOT EXISTS harga_acuan (
 );
 
 -- Pembayaran per pesanan. Satu baris per pesanan; kolom penyedia/referensi/kode_bayar diisi saat terhubung ke payment gateway.
+-- Midtrans Snap: referensi = order_id percobaan bayar terkini ("<kode>-<waktu base36>"; sesi lama memakai kode pesanan),
+-- kode_bayar = redirect_url Snap, percobaan = jumlah sesi Snap yang pernah dibuat, id_transaksi/jenis_bayar = transaction_id
+-- dan payment_type dari Midtrans, disinkron_pada = terakhir status ditanyakan ke Midtrans, perlu_refund = uang masuk
+-- untuk pesanan yang sudah dibatalkan (dikembalikan manual oleh admin pasar).
+-- kedaluwarsa_pada = batas bayar pesanan non-COD; lewat batas tanpa dibayar, pesanan dibatalkan otomatis (NULL = tanpa batas).
 CREATE TABLE IF NOT EXISTS pembayaran (
   id                INT AUTO_INCREMENT PRIMARY KEY,
   pesanan_id        INT          NOT NULL UNIQUE,
@@ -130,6 +135,11 @@ CREATE TABLE IF NOT EXISTS pembayaran (
   kode_bayar        VARCHAR(255) NULL,
   kedaluwarsa_pada  DATETIME     NULL,
   dibayar_pada      DATETIME     NULL,
+  id_transaksi      VARCHAR(64)  NULL,
+  jenis_bayar       VARCHAR(40)  NULL,
+  percobaan         INT          NOT NULL DEFAULT 0,
+  disinkron_pada    DATETIME     NULL,
+  perlu_refund      TINYINT(1)   NOT NULL DEFAULT 0,
   dibuat_pada       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_pembayaran_referensi (referensi),
   CONSTRAINT fk_pembayaran_pesanan FOREIGN KEY (pesanan_id) REFERENCES pesanan (id) ON DELETE CASCADE
@@ -160,4 +170,48 @@ CREATE TABLE IF NOT EXISTS alamat_pembeli (
   dibuat_pada  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_alamat_user (user_id),
   CONSTRAINT fk_alamat_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+-- Rating toko dari pembeli (aplikasi mobile). Satu pembeli satu rating per toko; mengirim ulang berarti mengubahnya.
+CREATE TABLE IF NOT EXISTS ulasan_toko (
+  id             INT AUTO_INCREMENT PRIMARY KEY,
+  toko_id        INT           NOT NULL,
+  user_id        INT           NOT NULL,
+  rating         TINYINT       NOT NULL,
+  komentar       VARCHAR(300)  NULL,
+  dibuat_pada    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  diubah_pada    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_ulasan_toko_user (toko_id, user_id),
+  CONSTRAINT chk_ulasan_rating CHECK (rating BETWEEN 1 AND 5),
+  CONSTRAINT fk_ulasan_toko FOREIGN KEY (toko_id) REFERENCES toko (id) ON DELETE CASCADE,
+  CONSTRAINT fk_ulasan_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+-- Pemanggilan kurir on-demand (GoSend/GrabExpress lewat Biteship, atau simulasi saat pengembangan). Satu baris per
+-- pemesanan kurir; satu pesanan bisa punya beberapa (mis. setelah dibatalkan), yang terbaru yang ditampilkan.
+-- id_eksternal = id order Biteship ("SIM-<id>" untuk simulasi). riwayat = larik JSON {status, waktu} urut waktu.
+-- Kolom waktu diisi backend (bukan ON UPDATE) agar penyegaran yang tidak mengubah apa pun tidak menggeser diperbarui_pada.
+CREATE TABLE IF NOT EXISTS pengiriman (
+  id               INT AUTO_INCREMENT PRIMARY KEY,
+  pesanan_id       INT           NOT NULL,
+  penyedia         ENUM('biteship','simulasi') NOT NULL,
+  kurir            VARCHAR(20)   NOT NULL,
+  layanan          VARCHAR(30)   NOT NULL,
+  id_eksternal     VARCHAR(64)   NULL UNIQUE,
+  nomor_resi       VARCHAR(80)   NULL,
+  tracking_id      VARCHAR(80)   NULL,
+  status           VARCHAR(30)   NOT NULL DEFAULT 'confirmed',
+  harga            INT           NOT NULL DEFAULT 0,
+  driver_nama      VARCHAR(120)  NULL,
+  driver_telepon   VARCHAR(30)   NULL,
+  driver_plat      VARCHAR(30)   NULL,
+  driver_foto      VARCHAR(500)  NULL,
+  link_lacak       VARCHAR(500)  NULL,
+  riwayat          JSON          NOT NULL,
+  alasan_batal     VARCHAR(200)  NULL,
+  disinkron_pada   DATETIME      NULL,
+  dibuat_pada      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  diperbarui_pada  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_pengiriman_pesanan (pesanan_id, id),
+  CONSTRAINT fk_pengiriman_pesanan FOREIGN KEY (pesanan_id) REFERENCES pesanan (id) ON DELETE CASCADE
 );

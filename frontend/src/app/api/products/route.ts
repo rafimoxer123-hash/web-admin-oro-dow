@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth";
-import { ApiError, BACKEND_URL, request } from "@/services/api";
+import { BACKEND_URL, request } from "@/services/api";
+import { balasanGalatBackend } from "@/services/forward";
 import type { Produk } from "@/types";
 
 export async function GET(request_: Request) {
@@ -17,10 +18,7 @@ export async function GET(request_: Request) {
     });
     return NextResponse.json(res);
   } catch (e) {
-    if (e instanceof ApiError) {
-      return NextResponse.json({ ok: false, message: e.message }, { status: e.status });
-    }
-    return NextResponse.json({ ok: false, message: "Backend tidak dapat dihubungi." }, { status: 502 });
+    return balasanGalatBackend(e);
   }
 }
 
@@ -41,9 +39,6 @@ export async function POST(request_: Request) {
     });
     return NextResponse.json({ ok: true, data: res.data }, { status: 201 });
   } catch (e) {
-    if (e instanceof ApiError) {
-      return NextResponse.json({ ok: false, message: e.message }, { status: e.status });
-    }
-    return NextResponse.json({ ok: false, message: "Backend tidak dapat dihubungi." }, { status: 502 });
+    return balasanGalatBackend(e);
   }
 }

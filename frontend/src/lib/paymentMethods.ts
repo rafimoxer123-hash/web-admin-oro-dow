@@ -7,7 +7,7 @@ export const metodeBayar: KelompokMetodeBayar[] = [
     ringkas: "E-Wallet",
     metode: [
       { id: "qris", nama: "QRIS (GoPay, OVO, ShopeePay, Dana)", singkat: "QRIS", deskripsi: "Scan QR dengan e-wallet pilihan pelanggan", aktif: true },
-      { id: "gopay", nama: "GoPay Auto-deduct", singkat: "GoPay Auto-deduct", deskripsi: "Bayar langsung dari saldo GoPay", aktif: true },
+      { id: "gopay", nama: "GoPay", singkat: "GoPay", deskripsi: "Bayar langsung dari aplikasi GoPay", aktif: true },
     ],
   },
   {
@@ -28,11 +28,27 @@ export const metodeBayar: KelompokMetodeBayar[] = [
 
 export const semuaKategoriBayar: KategoriBayar[] = metodeBayar.map((k) => k.kategori);
 
-export const kategoriDari = (singkat: string): KategoriBayar | undefined => metodeBayar.find((k) => k.metode.some((m) => m.singkat === singkat))?.kategori;
+/** Nama lama yang mungkin masih tersimpan di pesanan lama, dibaca sama persis dengan nama barunya. */
+const ALIAS_METODE: Record<string, string> = { "GoPay Auto-deduct": "GoPay" };
+
+/** Nama singkat metode yang baku, mis. "GoPay Auto-deduct" (pesanan lama) → "GoPay". */
+export const metodeBaku = (singkat: string) => ALIAS_METODE[singkat] ?? singkat;
+
+/** Bayar tunai di tempat; selain COD dibayar online lewat Midtrans. */
+export const isCod = (singkat: string) => singkat === "COD";
 
 export const cariMetode = (singkat: string): { kategori: KategoriBayar; metode: MetodeBayar } | undefined => {
+  const baku = metodeBaku(singkat);
   for (const g of metodeBayar) {
-    const metode = g.metode.find((m) => m.singkat === singkat);
+    const metode = g.metode.find((m) => m.singkat === baku);
     if (metode) return { kategori: g.kategori, metode };
   }
 };
+
+export const kategoriDari = (singkat: string): KategoriBayar | undefined => cariMetode(singkat)?.kategori;
+
+/** payment_type Midtrans → nama yang mudah dipahami pedagang. */
+const LABEL_JENIS_BAYAR: Record<string, string> = { bank_transfer: "Virtual Account", echannel: "Mandiri Bill", qris: "QRIS", gopay: "GoPay" };
+
+/** Label jenis pembayaran dari Midtrans; jenis yang belum dikenal ditampilkan apa adanya. */
+export const labelJenisBayar = (jenis: string) => LABEL_JENIS_BAYAR[jenis] ?? jenis;

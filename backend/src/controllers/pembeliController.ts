@@ -9,12 +9,15 @@ import { akunDariProfilGoogle } from "../services/akunGoogle";
 import { EmailTidakTersedia } from "../services/email";
 import { GalatGoogle, verifikasiTokenGoogle } from "../services/google";
 import { buatDanKirimKode, GalatVerifikasi, MENIT_BERLAKU, periksaKode } from "../services/kodeVerifikasi";
+import { pengirimanPembeli } from "../services/kurir";
 import { UserModel } from "../models/userModel";
 import { catatAudit } from "../services/audit";
 import { bersihkan, catatGagal, menitBlokir } from "../services/loginLimiter";
+import { batalkanPesanan, segarkanPembayaran } from "../services/pembayaran";
 import type { AuthUser } from "../types";
 import { validateEmailSaja, validateKodePesanan, validateLogin, validatePesananBaru, validateRegisterPembeli, validateResetSandi, validateTokenGoogle, validateVerifikasiEmail } from "../validators";
 import { fail, galatServer } from "./helpers";
+import { balasGalatPembayaran } from "./paymentController";
 
 // Endpoint untuk pembeli (aplikasi mobile): akun, dan pesanan miliknya sendiri.
 // Token pembeli hanya berlaku di sini; token pedagang/pengelola tidak (lihat middleware/auth.ts).
@@ -288,15 +291,37 @@ export async function daftarPesanan(req: Request, res: Response) {
   }
 }
 
-// GET /api/buyer/orders/:kode
+// GET /api/buyer/orders/:kode  → termasuk `pengiriman`: kurir terbaru (GoSend/GrabExpress) atau null
 export async function detailPesanan(req: Request, res: Response) {
   const vKode = validateKodePesanan(req.params.kode);
   if (!vKode.ok) return res.status(400).json(fail(vKode.message));
   try {
+    const id = await PesananModel.idMilikPembeli(vKode.data, req.user!.id);
+    if (!id) return res.status(404).json(fail("Pesanan tidak ditemukan."));
+    // Status bayar ditanyakan ke Midtrans (paling cepat tiap 15 detik) dan batas bayar diperiksa; galatnya hanya dicatat
+    await segarkanPembayaran(id, 15_000);
     const [pesanan] = await PesananModel.milikPembeli(req.user!.id, vKode.data);
     if (!pesanan) return res.status(404).json(fail("Pesanan tidak ditemukan."));
-    res.json({ status: "success", data: pesanan });
+    const pengiriman = await pengirimanPembeli(req.user!.id, vKode.data);
+    res.json({ status: "success", data: { ...pesanan, pengiriman } });
   } catch (error) {
     galatServer(res, error);
+  }
+}
+
+// POST /api/buyer/orders/:kode/cancel  → pembeli membatalkan pesanannya yang masih Baru dan belum dibayar
+// (sesi Midtrans yang masih terbuka ikut dibatalkan, stok dikembalikan)
+export async function batalPesanan(req: Request, res: Response) {
+  const vKode = validateKodePesanan(req.params.kode);
+  if (!vKode.ok) return res.status(400).json(fail(vKode.message));
+  try {
+    const id = await PesananModel.idMilikPembeli(vKode.data, req.user!.id);
+    if (!id) return res.status(404).json(fail("Pesanan tidak ditemukan."));
+    await batalkanPesanan(id, "pembeli");
+    await catatAudit(req.user!.id, "batal_pesanan_pembeli", "pesanan", id, vKode.data);
+    const [pesanan] = await PesananModel.milikPembeli(req.user!.id, vKode.data);
+    res.json({ status: "success", data: pesanan });
+  } catch (error) {
+    balasGalatPembayaran(res, error);
   }
 }

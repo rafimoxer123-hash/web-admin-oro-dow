@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth";
-import { ApiError, BACKEND_URL, request } from "@/services/api";
+import { BACKEND_URL, request } from "@/services/api";
+import { balasanGalatBackend } from "@/services/forward";
 
 // Meneruskan perubahan status pesanan ke backend dengan token dari cookie httpOnly.
 export async function PATCH(request_: Request, { params }: { params: Promise<{ kode: string }> }) {
@@ -21,9 +22,6 @@ export async function PATCH(request_: Request, { params }: { params: Promise<{ k
     });
     return NextResponse.json({ ok: true });
   } catch (e) {
-    if (e instanceof ApiError) {
-      return NextResponse.json({ ok: false, message: e.message }, { status: e.status });
-    }
-    return NextResponse.json({ ok: false, message: "Backend tidak dapat dihubungi." }, { status: 502 });
+    return balasanGalatBackend(e);
   }
 }

@@ -1,4 +1,4 @@
-import type { StatusPesanan } from "./order";
+import type { Pesanan, StatusPesanan } from "./order";
 
 export type JenisNotif = "Pesanan Masuk" | "Sistem";
 export type TabNotifikasi = "Semua" | JenisNotif;
@@ -23,6 +23,12 @@ export interface NotifPesanan extends NotifDasar {
   status: StatusPesanan;
   /** Alamat antar bila pesanan dari aplikasi mobile; null untuk ambil di warung */
   alamat: string | null;
+  /** Data bayar pesanan (lihat Pesanan): untuk lencana status bayar, penjaga tombol Terima/Tolak, dan catatan refund */
+  metode: Pesanan["metode"];
+  lunas: Pesanan["lunas"];
+  bisaDiproses: Pesanan["bisaDiproses"];
+  /** Termasuk perluRefund dan alasanRefund (opsional; baca lewat alasanRefund() di lib/pembayaran) */
+  pembayaran: Pesanan["pembayaran"];
 }
 
 export interface NotifSistem extends NotifDasar {

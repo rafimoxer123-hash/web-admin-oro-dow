@@ -1,9 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
+import cloudinary from "./cloudinary";
 
-/** Folder penyimpanan foto (toko dan produk); disajikan sebagai /uploads (lihat index.ts). */
+/** Folder penyimpanan foto lama (disajikan sebagai /uploads di index.ts untuk data lama/seed). */
 export const FOLDER_UNGGAHAN = path.join(__dirname, "../../uploads");
 export const BATAS_FOTO = 2 * 1024 * 1024; // 2 MB, sama dengan yang tertulis di antarmuka
+const FOLDER_CLOUDINARY = "pasar-oro-oro-dowo";
 
 /** Jenis gambar ditentukan dari isi berkas (bukan dari nama atau tipe yang dikirim klien). */
 export function jenisGambar(isi: Buffer): "png" | "jpg" | null {
@@ -14,12 +16,32 @@ export function jenisGambar(isi: Buffer): "png" | "jpg" | null {
 
 export type HasilGambar = { ok: true; alamat: string } | { ok: false; status: number; message: string };
 
+/** Helper untuk mengunggah Buffer ke Cloudinary dan mengembalikan URL HTTPS. */
+function unggahBufferKeCloudinary(isi: Buffer, publicId: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: FOLDER_CLOUDINARY,
+        public_id: publicId,
+        resource_type: "image",
+      },
+      (error, result) => {
+        if (error || !result) return reject(error ?? new Error("Gagal mengunggah gambar ke Cloudinary."));
+        resolve(result.secure_url);
+      }
+    );
+    stream.end(isi);
+  });
+}
+
 /**
- * Memeriksa foto base64 (JPG/PNG, maks. 2 MB) lalu menyimpannya sebagai /uploads/<awalan>-<waktu>.<ext>.
+ * Memeriksa foto base64 (JPG/PNG, maks. 2 MB) lalu mengunggahnya ke Cloudinary.
  * @param awalan mis. "toko-3" atau "produk-3"
  */
-export function simpanGambar(awalan: string, base64: unknown): HasilGambar {
-  if (typeof base64 !== "string" || !/^[A-Za-z0-9+/=]+$/.test(base64)) return { ok: false, status: 400, message: "Berkas foto tidak valid." };
+export async function simpanGambar(awalan: string, base64: unknown): Promise<HasilGambar> {
+  if (typeof base64 !== "string" || !/^[A-Za-z0-9+/=]+$/.test(base64)) {
+    return { ok: false, status: 400, message: "Berkas foto tidak valid." };
+  }
 
   const isi = Buffer.from(base64, "base64");
   if (isi.length === 0) return { ok: false, status: 400, message: "Berkas foto kosong." };
@@ -27,13 +49,36 @@ export function simpanGambar(awalan: string, base64: unknown): HasilGambar {
   const jenis = jenisGambar(isi);
   if (!jenis) return { ok: false, status: 400, message: "Foto harus berformat JPG atau PNG." };
 
-  fs.mkdirSync(FOLDER_UNGGAHAN, { recursive: true });
-  const nama = `${awalan}-${Date.now()}.${jenis}`;
-  fs.writeFileSync(path.join(FOLDER_UNGGAHAN, nama), isi);
-  return { ok: true, alamat: `/uploads/${nama}` };
+  try {
+    const publicId = `${awalan}-${Date.now()}`;
+    const alamat = await unggahBufferKeCloudinary(isi, publicId);
+    return { ok: true, alamat };
+  } catch (err) {
+    console.error("Error upload Cloudinary:", err);
+    return { ok: false, status: 500, message: "Gagal mengunggah foto ke cloud storage." };
+  }
 }
 
-/** Menghapus berkas unggahan lama; hanya yang berawalan tertentu agar tidak menyentuh berkas lain. */
-export function hapusUnggahan(alamat: string | null | undefined, awalan: string) {
-  if (alamat?.startsWith(`/uploads/${awalan}-`)) fs.rmSync(path.join(FOLDER_UNGGAHAN, path.basename(alamat)), { force: true });
+/** Menghapus berkas unggahan lama (baik di Cloudinary maupun folder lokal lama). */
+export async function hapusUnggahan(alamat: string | null | undefined, awalan: string) {
+  if (!alamat) return;
+
+  // Hapus jika foto tersimpan di Cloudinary
+  if (alamat.includes("res.cloudinary.com")) {
+    try {
+      const urlPath = new URL(alamat).pathname;
+      const namaBerkas = urlPath.split("/").pop()?.replace(/\.[^/.]+$/, "");
+      if (namaBerkas && namaBerkas.startsWith(`${awalan}-`)) {
+        await cloudinary.uploader.destroy(`${FOLDER_CLOUDINARY}/${namaBerkas}`);
+      }
+    } catch (err) {
+      console.error("Error hapus gambar Cloudinary:", err);
+    }
+    return;
+  }
+
+  // Fallback: hapus jika foto lama masih tersimpan di folder lokal /uploads
+  if (alamat.startsWith(`/uploads/${awalan}-`)) {
+    fs.rmSync(path.join(FOLDER_UNGGAHAN, path.basename(alamat)), { force: true });
+  }
 }

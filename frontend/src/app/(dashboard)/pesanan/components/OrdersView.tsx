@@ -11,7 +11,7 @@ import { OrdersTable } from "./OrdersTable";
 export function OrdersView({ initialPage }: { initialPage: Parameters<typeof useOrders>[0] }) {
   const {
     rows, counts, filter, setFilter, query, setQuery, bayar, setBayar, tanggal, setTanggal, ditandai,
-    page, setPage, perPage, setPerPage, total, loading, advance, reject, error,
+    page, setPage, perPage, setPerPage, total, loading, advance, reject, error, sedangDikirim, pantauGagal,
   } = useOrders(initialPage);
 
   return (
@@ -53,7 +53,13 @@ export function OrdersView({ initialPage }: { initialPage: Parameters<typeof use
           </p>
         )}
         {loading && <p role="status" className="px-5 pb-3 text-xs text-muted">Memuat pesanan…</p>}
-        <OrdersTable rows={rows} onAdvance={advance} onReject={reject} />
+        {/* Pemantauan berkala gagal (mis. server tidak terjangkau): daftar mungkin belum menampilkan pesanan terbaru */}
+        {!loading && pantauGagal && (
+          <p role="status" className="px-5 pb-3 text-xs text-muted">
+            Daftar pesanan belum bisa diperbarui. Dicoba lagi otomatis.
+          </p>
+        )}
+        <OrdersTable rows={rows} sibuk={sedangDikirim} onAdvance={advance} onReject={reject} />
 
         <div className="border-t border-line p-5">
           <Pagination total={total} perPage={perPage} page={page} onPageChange={setPage} onPerPageChange={setPerPage} />

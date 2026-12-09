@@ -1,16 +1,34 @@
 import Link from "next/link";
 import { ArrowRight, Check, CircleCheck, CircleX, Clock, Info, ShoppingBag } from "lucide-react";
 import { Badge, btn, Card, type Tone } from "@/components/ui";
+import { MenungguBayarButton } from "@/components/payment/MenungguBayarButton";
+import { StatusBayarBadge } from "@/components/payment/StatusBayarBadge";
 import { cx } from "@/lib/cn";
 import { rupiah } from "@/lib/format";
+import { PESAN_PEMBAYARAN_GANDA, alasanRefund, menungguPembayaran, sudahDibayarOnline } from "@/lib/pembayaran";
 import type { NotifPesanan } from "@/types";
 
 const STATUS: Record<NotifPesanan["status"], { label: string; tone: Tone; pesan: string }> = {
   Baru: { label: "Menunggu Konfirmasi", tone: "gold", pesan: "Konfirmasi pesanan agar pelanggan segera mendapat kepastian." },
   Diproses: { label: "Sedang Diproses", tone: "blue", pesan: "Pesanan sedang disiapkan. Tandai selesai setelah diterima pelanggan." },
   Selesai: { label: "Selesai", tone: "green", pesan: "Pesanan sudah diterima pelanggan. Terima kasih!" },
-  Dibatalkan: { label: "Dibatalkan", tone: "red", pesan: "Pesanan ini ditolak dan stok produk sudah dikembalikan." },
+  Dibatalkan: { label: "Dibatalkan", tone: "red", pesan: "Pesanan ini dibatalkan dan stok produk sudah dikembalikan." },
 };
+
+/** Label status pesanan online Baru yang belum dibayar (toko belum bisa mengonfirmasinya), sama dengan aplikasi pembeli. */
+const MENUNGGU_BAYAR: { label: string; tone: Tone } = { label: "Menunggu Pembayaran", tone: "gold" };
+
+/** Pesan di kaki kartu: keadaan pembayaran pesanan online lebih dulu, selain itu pesan status pesanan. */
+function pesanKartu(n: NotifPesanan) {
+  const refund = alasanRefund(n);
+  if (refund === "setelah_batal") return "Pembayaran masuk setelah pesanan dibatalkan. Hubungi admin pasar untuk pengembalian dana pembeli.";
+  // Pesanan tetap berjalan (sudah lunas); hanya kelebihan dananya yang dikembalikan
+  if (refund === "pembayaran_ganda") return PESAN_PEMBAYARAN_GANDA;
+  if (menungguPembayaran(n)) return "Menunggu pembeli menyelesaikan pembayaran. Pesanan bisa diproses setelah lunas.";
+  if (n.status === "Baru" && sudahDibayarOnline(n)) return "Pembeli sudah membayar. Terima pesanan; pembatalan hanya lewat admin pasar.";
+  if (n.status === "Dibatalkan" && n.pembayaran?.status === "kedaluwarsa") return "Batas bayar terlewati: pesanan dibatalkan otomatis dan stok produk sudah dikembalikan.";
+  return STATUS[n.status].pesan;
+}
 
 interface Props {
   notif: NotifPesanan;
@@ -22,7 +40,11 @@ interface Props {
 }
 
 export function OrderNotification({ notif: n, onTerima, onTolak, onSelesai, sibuk }: Props) {
-  const s = STATUS[n.status];
+  // Pesanan online: belum dibayar → belum bisa diproses; sudah dibayar → tidak bisa ditolak toko
+  const menungguBayar = menungguPembayaran(n);
+  const bisaDitolak = !sudahDibayarOnline(n);
+  // Pesanan online Baru yang belum dibayar belum bisa dikonfirmasi: jangan tampilkan "Menunggu Konfirmasi"
+  const s = n.status === "Baru" && menungguBayar ? MENUNGGU_BAYAR : STATUS[n.status];
   const ikon = n.status === "Baru" ? ShoppingBag : n.status === "Dibatalkan" ? CircleX : CircleCheck;
   const Ikon = ikon;
   const StatusIkon = n.status === "Selesai" ? Check : n.status === "Dibatalkan" ? CircleX : Clock;
@@ -59,32 +81,45 @@ export function OrderNotification({ notif: n, onTerima, onTolak, onSelesai, sibu
         <div className="text-right">
           <p className="text-[11px] text-muted">Total pesanan</p>
           <p className="mt-1 text-2xl font-semibold">{rupiah(n.total)}</p>
-          <Badge tone={s.tone} dot={false} className="mt-2 rounded-full px-3">
-            <StatusIkon size={12} /> {s.label}
-          </Badge>
+          <div className="mt-2 flex flex-wrap justify-end gap-2">
+            <StatusBayarBadge pesanan={n} className="rounded-full px-3" />
+            <Badge tone={s.tone} dot={false} className="rounded-full px-3">
+              <StatusIkon size={12} /> {s.label}
+            </Badge>
+          </div>
         </div>
       </div>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-xs text-muted">
         <span className="flex items-center gap-2">
-          <Info size={14} /> {s.pesan}
+          <Info size={14} /> {pesanKartu(n)}
         </span>
         {n.status === "Baru" ? (
           <div className="flex gap-3">
-            <button type="button" disabled={sibuk} onClick={() => onTolak(n)} className={btn.outline}>
-              Tolak Pesanan
-            </button>
-            <button type="button" disabled={sibuk} onClick={() => onTerima(n)} className={btn.primary}>
-              <Check size={14} /> {sibuk ? "Memproses…" : "Terima Pesanan"}
-            </button>
+            {bisaDitolak && (
+              <button type="button" disabled={sibuk} onClick={() => onTolak(n)} className={btn.outline}>
+                Tolak Pesanan
+              </button>
+            )}
+            {menungguBayar ? (
+              <MenungguBayarButton />
+            ) : (
+              <button type="button" disabled={sibuk} onClick={() => onTerima(n)} className={btn.primary}>
+                <Check size={14} /> {sibuk ? "Memproses…" : "Terima Pesanan"}
+              </button>
+            )}
           </div>
         ) : n.status === "Diproses" ? (
           <div className="flex gap-3">
             <Link href={`/pesanan/${n.kode.slice(1)}`} className={btn.outline}>
               Lihat detail
             </Link>
-            <button type="button" disabled={sibuk} onClick={() => onSelesai(n)} className={btn.soft}>
-              <Check size={14} /> Tandai Selesai
-            </button>
+            {menungguBayar ? (
+              <MenungguBayarButton />
+            ) : (
+              <button type="button" disabled={sibuk} onClick={() => onSelesai(n)} className={btn.soft}>
+                <Check size={14} /> Tandai Selesai
+              </button>
+            )}
           </div>
         ) : (
           <Link href={`/pesanan/${n.kode.slice(1)}`} className="flex items-center gap-2 text-sm font-semibold text-forest-950">

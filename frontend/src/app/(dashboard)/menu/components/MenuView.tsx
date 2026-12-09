@@ -21,7 +21,7 @@ export function MenuView({ initialPage, jumlahPerKategori }: Props) {
   const router = useRouter();
   const {
     rows, total, page, setPage, perPage, setPerPage, tab, setTab, query, setQuery,
-    ketersediaan, setKetersediaan, setAktif, tambah, ubah, error, loading,
+    ketersediaan, setKetersediaan, setAktif, tambah, ubah, hapus, error, loading,
   } = useProducts(initialPage, () => router.refresh());
   const [diedit, setDiedit] = useState<Produk | null>(null);
   const tabs = Object.keys(jumlahPerKategori) as TabProduk[];
@@ -55,7 +55,12 @@ export function MenuView({ initialPage, jumlahPerKategori }: Props) {
       <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {rows.map((p) => (
           <li key={p.id}>
-            <ProductCard produk={p} onToggle={(aktif) => setAktif(p.id, aktif)} onEdit={() => setDiedit(p)} />
+            <ProductCard
+              produk={p}
+              onToggle={(aktif) => setAktif(p.id, aktif)}
+              onEdit={() => setDiedit(p)}
+              onDelete={() => hapus(p.id)}
+            />
           </li>
         ))}
       </ul>
