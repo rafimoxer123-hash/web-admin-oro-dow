@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { daftarToko, detailToko, menuToko } from "../controllers/publicController";
+import { pencarianAiPublik, rekomendasiAiPublik } from "../controllers/publicAiController";
 import { webhookBiteship } from "../controllers/kurirController";
 import { halamanSelesaiLama, halamanSelesaiMidtrans, notifikasiMidtrans } from "../controllers/paymentController";
 import { ulasanPublik } from "../controllers/ulasanController";
@@ -28,6 +29,8 @@ router.get("/stores", daftarToko);
 router.get("/stores/:id", detailToko);
 router.get("/stores/:id/products", menuToko);
 router.get("/stores/:id/reviews", ulasanPublik);
+router.post("/ai/recommend", rekomendasiAiPublik);
+router.post("/ai/search", pencarianAiPublik);
 // Webhook Midtrans (diamankan signature_key; tidak dihitung pembatas global) dan halaman tujuan redirect Snap setelah
 // pembeli selesai membayar: alamat bertanda per percobaan bayar, dan alamat lama tanpa tanda (halaman umum). Halaman
 // selesai dibatasi 30 permintaan per menit per IP di production.
