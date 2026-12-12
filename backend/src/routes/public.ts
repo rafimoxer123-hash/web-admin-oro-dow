@@ -1,12 +1,22 @@
 import { Router } from "express";
 import { daftarToko, detailToko, menuToko } from "../controllers/publicController";
-import { pencarianAiPublik, rekomendasiAiPublik } from "../controllers/publicAiController";
+import { chatAiPublik, pencarianAiPublik, rekomendasiAiPublik } from "../controllers/publicAiController";
 import { webhookBiteship } from "../controllers/kurirController";
 import { halamanSelesaiLama, halamanSelesaiMidtrans, notifikasiMidtrans } from "../controllers/paymentController";
 import { ulasanPublik } from "../controllers/ulasanController";
 import { infoPasar, kunciMapsBrowser } from "../config";
 import { batasHalamanSelesai } from "../middleware/pembatas";
 import { clientIdGoogle } from "../services/google";
+import rateLimit from "express-rate-limit";
+
+const batasChatAi = rateLimit({
+  windowMs: 60_000,
+  limit: 20,
+  skip: () => process.env.NODE_ENV !== "production",
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { status: "error", message: "Terlalu banyak pertanyaan. Coba lagi sebentar." },
+});
 
 // Tanpa login: untuk pembeli (aplikasi mobile)
 const router = Router();
@@ -31,6 +41,7 @@ router.get("/stores/:id/products", menuToko);
 router.get("/stores/:id/reviews", ulasanPublik);
 router.post("/ai/recommend", rekomendasiAiPublik);
 router.post("/ai/search", pencarianAiPublik);
+router.post("/ai/chat", batasChatAi, chatAiPublik);
 // Webhook Midtrans (diamankan signature_key; tidak dihitung pembatas global) dan halaman tujuan redirect Snap setelah
 // pembeli selesai membayar: alamat bertanda per percobaan bayar, dan alamat lama tanpa tanda (halaman umum). Halaman
 // selesai dibatasi 30 permintaan per menit per IP di production.
